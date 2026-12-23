@@ -12,7 +12,7 @@ const el = (tag, attrs, parent, text) => {
 // Rund steglängd i minuter så att axeln får tre till fem linjer
 const step = (range, steps = [15, 30, 60, 120, 180, 240, 360, 600, 1200, 2400, 3000, 6000, 12000]) => steps.find(s => range / s <= 5) || Math.ceil(range / 5 / 6000) * 6000;
 
-function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip }) {
+function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip, onHover }) {
   box.replaceChildren();
   const w = Math.max(260, box.clientWidth), st = step(max - min);
   const lo = Math.floor(min / st) * st, hi = Math.max(lo + st, Math.ceil(max / st) * st);
@@ -27,11 +27,12 @@ function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip }) {
   const marks = el('g', {}, svg), t = document.getElementById('tip');
   const hover = el('rect', { y: T, width: band, height: height - T - B, class: 'hover', visibility: 'hidden' }, svg);
   svg.insertBefore(hover, marks);
-  const hide = () => { t.hidden = true; hover.setAttribute('visibility', 'hidden'); };
+  const hide = () => { t.hidden = true; hover.setAttribute('visibility', 'hidden'); onHover?.(-1); };
   svg.addEventListener('pointermove', e => {
     const b = svg.getBoundingClientRect(), i = Math.floor((e.clientX - b.left - L) / band);
     if (i < 0 || i >= slots.length) return hide();
     hover.setAttribute('x', L + band * i); hover.setAttribute('visibility', 'visible');
+    onHover?.(i);
     t.replaceChildren();
     const h = document.createElement('b'); h.textContent = slots[i].title; t.append(h);
     for (const [name, value, cls] of tip(slots[i], i)) {
@@ -61,16 +62,45 @@ export function stacked(box, o) {
   });
 }
 
-// Summerad linje. Slots med value === null är framtid och ritas inte.
+// Mjuk kurva genom alla punkter. Monoton (Fritsch–Carlson), så den skjuter aldrig över eller under de riktiga värdena.
+export function smooth(p) {
+  if (p.length < 2) return 'M' + p[0].join(' ');
+  const n = p.length, m = [], k = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0]));
+  for (let i = 0; i < n; i++) m[i] = i === 0 ? k[0] : i === n - 1 ? k[n - 2] : k[i - 1] * k[i] <= 0 ? 0 : 2 * k[i - 1] * k[i] / (k[i - 1] + k[i]);
+  let d = 'M' + p[0].join(' ');
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i + 1][0] - p[i][0]) / 3;
+    d += `C${p[i][0] + h} ${p[i][1] + m[i] * h} ${p[i + 1][0] - h} ${p[i + 1][1] - m[i + 1] * h} ${p[i + 1].join(' ')}`;
+  }
+  return d;
+}
+
+// Summerad kurva. Slots med value === null är framtid och ritas inte. animate: kurvan ritas fram från vänster.
 export function line(box, o) {
-  const known = o.slots.filter(s => s.value != null), f = frame(box, { ...o, max: Math.max(60, ...known.map(s => s.value)) });
+  const known = o.slots.filter(s => s.value != null);
+  let follow = () => {};
+  const f = frame(box, { ...o, max: Math.max(60, ...known.map(s => s.value)), onHover: i => follow(i) });
   if (!known.length) return;
-  const pts = known.map((s, i) => [f.x(i), f.y(s.value)]), d = 'M' + pts.map(p => p.join(' ')).join('L'), [ex, ey] = pts.at(-1);
-  el('path', { class: 'area', d: `${d}V${f.y(0)}H${pts[0][0]}z` }, f.marks);
-  el('path', { class: 'line', d }, f.marks);
-  el('circle', { class: 'dot', cx: ex, cy: ey, r: 5 }, f.marks);
-  const right = ex > box.clientWidth - 90;
-  el('text', { class: 'value', x: right ? ex : ex + 10, y: right ? ey - 12 : ey + 4, 'text-anchor': right ? 'end' : 'start' }, f.marks, o.end(known.at(-1).value));
+  // Kurvan går genom starten, dagarna där värdet ändras och slutet, och glider mjukt däremellan. Rutan vid pekaren visar exakta värden.
+  const pts = known.map((s, i) => [f.x(i), f.y(s.value)]).filter((_, i) => i === 0 || i === known.length - 1 || known[i].value !== known[i - 1].value);
+  const d = smooth(pts), [ex, ey] = pts.at(-1);
+  const grad = el('linearGradient', { id: 'fade', x1: 0, y1: 0, x2: 0, y2: 1 }, el('defs', {}, f.marks));
+  el('stop', { offset: 0, class: 'fade0' }, grad); el('stop', { offset: 1, class: 'fade1' }, grad);
+  const g = el('g', { class: o.animate ? 'reveal' : '' }, f.marks);
+  el('path', { class: 'area', d: `${d}V${f.y(0)}H${pts[0][0]}z` }, g);
+  const path = el('path', { class: 'line', d }, g);
+  const end = el('g', { class: o.animate ? 'late' : '' }, f.marks);
+  el('circle', { class: 'halo', cx: ex, cy: ey, r: 6 }, end);
+  el('circle', { class: 'dot', cx: ex, cy: ey, r: 6 }, end);
+  const right = ex > box.clientWidth - 100;
+  el('text', { class: 'value', x: right ? ex : ex + 14, y: right ? ey - 14 : ey + 5, 'text-anchor': right ? 'end' : 'start' }, end, o.end(known.at(-1).value));
+  const mark = el('circle', { class: 'dot', r: 5, visibility: 'hidden' }, f.marks);
+  follow = i => {
+    if (!known[i]) return mark.setAttribute('visibility', 'hidden');
+    let a = 0, b = path.getTotalLength(), at;
+    for (let n = 0; n < 20; n++) { const mid = (a + b) / 2; at = path.getPointAtLength(mid); if (at.x < f.x(i)) a = mid; else b = mid; }
+    mark.setAttribute('cx', at.x); mark.setAttribute('cy', at.y); mark.setAttribute('visibility', 'visible');
+  };
 }
 
 // Från in- till utstämpling. from/to i minuter, null = ingen tid.

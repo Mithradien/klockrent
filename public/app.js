@@ -120,9 +120,11 @@ function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=mond
 // Sekunderna går bara när tiden räknas
 function clock(){const q=cur(),d=day(q),r=res(q),n=now(),go=running(q)&&!onBreak(d)&&calc(d,n+1).work>r.work;
  return Math.floor(r.tot/60)+':'+pad(r.tot%60)+(running(q)?`<small>:${pad(go?new Date().getSeconds():0)}</small>`:'')}
-function draw(){if(!$('#c1'))return;const sl=slots(period().days),h=v=>v%60?dur(v):v/60+' h',yr=per==='year';
+// Kurvan ritas fram när perioden eller plustiden ändras, inte vid varje omritning
+let drawn='';
+function draw(){if(!$('#c1'))return;const sl=slots(period().days),key=period().title+sl.map(s=>s.plus),animate=key!==drawn;drawn=key;const h=v=>v%60?dur(v):v/60+' h',yr=per==='year';
  stacked($('#c1'),{slots:sl,fmt:h,label:'Stapeldiagram över räknad tid. Siffrorna finns i tabellen nedanför.',height:260,tip:s=>s.n?[['Arbetstid',dur(s.work),'work'],['Plustid',dur(s.plus),'plus'],['Totalt',dur(s.work+s.plus)]]:[['Ingen tid','']]});
- line($('#c2'),{slots:sl,fmt:h,end:dur,label:'Linjediagram över summerad plustid.',tip:s=>s.value==null?[['Inte än','']]:[['Plustid hittills',dur(s.value),'plus'],[yr?'Under månaden':'Den här dagen',dur(s.plus)]]});
+ line($('#c2'),{slots:sl,fmt:h,end:dur,animate,label:'Linjediagram över summerad plustid.',tip:s=>s.value==null?[['Inte än','']]:[['Plustid hittills',dur(s.value),'plus'],[yr?'Under månaden':'Den här dagen',dur(s.plus)]]});
  spans($('#c3'),{slots:sl,fmt:hm,label:'Diagram över in- och utstämpling.',tip:s=>s.n?[[yr?'In, snitt':'In',hm(s.from)],[yr?'Ut, snitt':'Ut',hm(s.to)]]:[['Ingen tid','']]})}
 function render(){if(!db)return;$('nav').hidden=false;const dt0=$('#app details')?.open;$('#tip').hidden=true;$('#app').className=tab==='oversikt'?'wide':'';$('#app').innerHTML={oversikt:vOversikt,idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
  if(tab==='oversikt'){if(dt0&&$('#app details'))$('#app details').open=true;draw();live()}
@@ -165,7 +167,7 @@ function readEnd(){const d={...day(form.q),c:form.c};let err='';delete d.bq;if($
  return{d,err}}
 const close=()=>{form=null;$('#dlg').close()};
 const A={
- tab(v){tab=v;wk=mo=null;render();scrollTo(0,0)},
+ tab(v){tab=v;drawn='';wk=mo=null;render();scrollTo(0,0)},
  per(v){per=v;render()},ref(v){if(v==='0')ref=today();else if(per==='week')ref=add(ref,7*v);else{const d=dt(ref.slice(0,7)+'-01');d.setMonth(d.getMonth()+(per==='year'?12:1)*v);ref=k(d)}render()},
  wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
  day:sheetDay,week:sheetWeek,ask,close,
