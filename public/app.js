@@ -47,8 +47,9 @@ async function drawSimple(){try{simple??=(await import('./enkel.js')).enkelVy({d
   spara(q,v,b){const old=structuredClone(db),was=old.days[q],d=applyShift(day(q),v),back=x=>{const o=structuredClone(db);if(x)db.days[q]=x;else delete db.days[q];save(o)};if(b)delete d.bq;put(q,d);save(old);return()=>back(was)}})}
  catch{if(tab==='enkel'){home();render();toast('Enkel vy kunde inte hämtas. Försök igen när du har täckning.')}return}
  if(tab==='enkel'&&db)simple.rita($('#app'))}
+const simpleButton='<button type="button" class="simple" data-a="enkel">Enkel vy / Högkontrast</button>';
 function login(msg){db=null;hush();$('#app').className='';$('#tip').hidden=true;if($('#dlg').open)close();$('nav').hidden=true;
- $('#app').innerHTML=`<form id="login"><img src="icon.svg" alt=""><h1>Klockrent</h1><p class="soft">Stämpla in, stämpla ut.</p><input type="text" name="username" value="klockrent" autocomplete="username" hidden><label for="pw">Lösenord<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Logga in</button><p id="lm" class="hotx" role="alert"></p></form>`}
+ $('#app').innerHTML=`<form id="login"><img src="icon.svg" alt=""><h1>Klockrent</h1><p class="soft">Stämpla in, stämpla ut.</p><input type="text" name="username" value="klockrent" autocomplete="username" hidden><label for="pw">Lösenord<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Logga in</button><p id="lm" class="hotx" role="alert"></p>${tab==='enkel'?'<button type="button" class="simple" data-a="vanlig">Tillbaka till vanliga vyn</button>':simpleButton}</form>`}
 async function doLogin(){let res;const m=$('#lm');m.textContent='';try{res=await api('POST','login',{password:$('#pw').value})}catch{m.textContent='Ingen kontakt med servern.';return}
  if(res.ok)return load();m.textContent=res.status===429?'För många försök. Vänta 15 minuter.':res.status===401?'Fel lösenord.':'Något gick fel på servern.'}
 const day=q=>db.days[q]||{},put=(q,d)=>{if(d.s==null&&d.i==null&&!d.l&&!d.h)delete db.days[q];else db.days[q]=d};
@@ -81,7 +82,7 @@ function vIdag(){const q=cur(),d=day(q),r=C(q,d,open(d)?now():null),nx=add(q,1),
   if(open(d)){l.push([r.early||d.s!=null?'Räknas från':'Räknas från stämplingen',hm(r.from)]);l.push(['Arbetad tid hittills',dur(r.tot)]);if(r.after)l.push(['Efter sluttid, välj vid utstämpling',dur(r.after)])}
   else{l.push(['Utstämplad',hm(d.o)]);if(r.after)l.push([d.c==='plus'?'Plustid':d.c?'Efter sluttid, räknas inte':'Efter sluttid, inte valt',dur(r.after),d.c==='plus']);if(!r.rs.length&&(d.b||d.bq))l.push([d.bq?'Rast, inte ifylld':'Rast',dur(d.b||0)]);if(r.type==='helgdag'&&r.plus>(d.c==='plus'?r.after:0))l.push(['Helgdag, räknas som plustid',dur(r.plus-(d.c==='plus'?r.after:0)),true]);if(r.minus)l.push(['Minustid',dur(r.minus)]);if(d.l)l.push([LEAVE[d.l],dur(r.leave)]);l.push(['Räknad tid',dur(r.tot)])}}
  const done=d.o!=null;
- return`<header class="row"><h1>${long(q)}</h1><span class="num" style="font-size:22px">${hm(now())}</span></header>${holiday(q)?`<p class="${holiday(q).red?'hotx':'soft'}">${holName(q)}</p>`:''}
+ return`<header class="row"><h1>${long(q)}</h1><span class="num" style="font-size:22px">${hm(now())}</span></header>${holiday(q)?`<p class="${holiday(q).red?'hotx':'soft'}">${holName(q)}</p>`:''}${simpleButton}
  ${open(day(y))&&q!==y?`<div class="card"><p>Du stämplade aldrig ut i går.</p><button data-a="day" data-v="${y}">Fyll i sluttid för i går</button></div>`:''}
  <section class="card"><div class="row"><p class="soft">Dagens arbetstid</p><button data-a="day" data-v="${q}">${d.s==null?'Lägg in':'Ändra'}</button></div>
  ${d.s==null?`<h2>Ingen tid inlagd</h2><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${q}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:`<p class="num big">${span(d)}</p>`}
@@ -89,8 +90,7 @@ function vIdag(){const q=cur(),d=day(q),r=C(q,d,open(d)?now():null),nx=add(q,1),
  ${l.length?`<div class="lines">${l.map(x=>`<div class="row"><span class="${x[2]?'hotx':'soft'}">${x[0]}</span><b class="num ${x[2]?'hotx':''}">${x[1]}</b></div>`).join('')}</div>`:''}
  ${done?d.bq||r.ask?`<button class="hot" data-a="ask" data-v="${q}">Fyll i ${d.bq?'rast':''}${d.bq&&r.ask?' och ':''}${r.ask?'plustid':''}</button>`:(r.after||!d.r?.length?`<button data-a="ask" data-v="${q}">Ändra ${[d.r?.length?'':'rast',r.after?'plustid':''].filter(Boolean).join(' och ')}</button>`:'')+'<p class="soft">Klart för dagen.</p>':open(d)?`${onBreak(d)?'<p><b>Du är på rast.</b></p>':''}<button id="brk" class="${onBreak(d)?'main':''}" data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'} ${hm(now())}</button><button id="stamp" class="${onBreak(d)?'':'main'}" data-a="stamp">Stämpla ut ${hm(now())}</button>`:`<button id="stamp" class="main" data-a="stamp">Stämpla in ${hm(now())}</button>`}</section>
  <section class="card"><div class="row"><div><p class="soft">${q===today()?'I morgon':'Nästa dag'}, ${long(nx).toLowerCase()}</p><h2 class="num" style="margin-top:4px">${n.s==null?n.l?LEAVE[n.l]:'Ingen tid inlagd':span(n)}</h2>${n.l&&n.s!=null?`<p class="soft">${LEAVE[n.l]}</p>`:''}${holTag(nx,'')}</div><button data-a="day" data-v="${nx}">${n.s==null?'Lägg in':'Ändra'}</button></div>
- ${n.s==null&&!n.l?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>
- <button class="link" data-a="enkel">Enkel vy med stor text och röst</button>`}
+ ${n.s==null&&!n.l?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>`}
 const sums=(qs,l)=>{const x=settle(qs.map(res)),all=settle(Object.keys(db.days).map(res)),row=(n,v,c='')=>`<div class="row"><span class="${c?'':'soft'}">${n}</span><b class="num ${c}">${v}</b></div>`,ty=Object.entries(x.types);
  return`<section class="card" aria-labelledby="avr"><h2 id="avr">Avräkning</h2><div class="lines">${row('Schemalagd tid',dur(x.plan))}${row('Godkänd arbetstid',dur(x.tot))}${ty.length?ty.map(([t,m])=>row(KIND[t],dur(m))).join(''):row('Ledighet',dur(0))}${x.open?row('Inte stämplat än',dur(x.open)):''}</div>
  <div class="lines part">${row('Plustid',signed(x.plus))}${row('Minustid',signed(-x.minus))}${row('Saldo '+l,signed(x.saldo),'tot')}${row('Kvarvarande övertid',dur(x.left))}</div><div class="lines part">${row('Saldo totalt',signed(all.saldo))}</div></section>`};
@@ -125,7 +125,7 @@ function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=mond
  const state=onBreak(d)?'På rast':on?'Instämplad':d.o!=null?'Klart för dagen':d.l?'Ledig':free(q)===1?'Helgdag':'Inte instämplad',left=on&&r.e!=null?r.e-r.o:null;
  const tile=(l,v,sub,c)=>`<section class="card tile"><p class="soft">${l}</p><p class="num v">${v}</p><p class="soft"><small>${sub}</small></p></section>`;
  const stamp=d.o!=null?'':on?`<button data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'}</button><button class="main" data-a="stamp">Stämpla ut</button>`:'<button class="main" data-a="stamp">Stämpla in</button>';
- return`<header class="row"><div><h1>${long(t)}</h1>${holiday(t)?`<p class="${holiday(t).red?'hotx':'soft'}" style="margin-top:6px">${holName(t)}</p>`:''}</div><p id="live" class="soft"></p></header>
+ return`<header class="row"><div><h1>${long(t)}</h1>${holiday(t)?`<p class="${holiday(t).red?'hotx':'soft'}" style="margin-top:6px">${holName(t)}</p>`:''}</div><p id="live" class="soft"></p></header>${simpleButton}
  <div class="top"><section class="card now ${on&&!onBreak(d)?'going':''}"><div class="row"><h2>${state}</h2><div class="chips">${stamp}<button data-a="day" data-v="${q}">${d.s==null&&d.i==null?'Lägg in tid':'Ändra'}</button></div></div>
  <p class="num clock" id="clock">${clock()}</p>${bar(d,on?now():null)}
  <p class="soft">${d.i==null?(d.l?LEAVE[d.l]+' i dag. Dagen ger ingen minustid.':free(q)===1?'Dagen ger ingen minustid. Stämplad tid räknas som plustid.':d.s==null?'Ingen tid inlagd i dag.':'Arbetstid '+span(d)+'.'):on?`Sedan ${hm(d.i)}. ${left==null?'':left>0?`Slutar ${hm(d.e)}, ${dur(left)} kvar.`:`${dur(r.after)} efter sluttid ${hm(d.e)}.`}`:`${hm(d.i)}–${hm(d.o)}, rast ${dur(r.br)}${r.plus?', plustid '+dur(r.plus):''}.`}</p></section>
@@ -229,8 +229,8 @@ const close=()=>{form=null;$('#dlg').close()};
 const mayClose=()=>{if(form?.t!=='week'||form.sure||!dirtyWeeks().length)return true;form.sure=true;paintWeek('Du har osparade tider. Avbryt en gång till för att kasta dem.');return false};
 const A={
  tab(v){tab=v;drawn=null;wk=mo=null;render();scrollTo(0,0)},
- async enkel(){tab='enkel';store.set('enkel',true);look();$('#toast').hidden=true;if(!db)return;await render();if(tab==='enkel')simple.fokus();scrollTo(0,0)},
- vanlig(){store.set('enkel',false);if(location.hash==='#enkel')history.replaceState(null,'',location.pathname);home();if(db)render();scrollTo(0,0)},
+ async enkel(){tab='enkel';store.set('enkel',true);look();$('#toast').hidden=true;if(!db){if($('#login'))login();return}await render();if(tab==='enkel')simple.fokus();scrollTo(0,0)},
+ vanlig(){store.set('enkel',false);if(location.hash==='#enkel')history.replaceState(null,'',location.pathname);home();if(db)render();else if($('#login'))login();scrollTo(0,0)},
  per(v){per=v;render()},ref(v){if(v==='0')ref=today();else if(per==='week')ref=add(ref,7*v);else{const d=dt(ref.slice(0,7)+'-01');d.setMonth(d.getMonth()+(per==='year'?12:1)*v);ref=k(d)}render()},
  wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
  day:sheetDay,week:sheetWeek,leave:sheetLeave,ask,close(){if(mayClose())close()},

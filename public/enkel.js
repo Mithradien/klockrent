@@ -22,13 +22,14 @@ export function enkelVy(ctx) {
 
   function bygg(app) {
     app.innerHTML = `<div id="enkel">
+      <button type="button" id="evanlig">Tillbaka till vanliga vyn</button>
       <h1 tabindex="-1">Dagens arbetstid</h1>
       <p id="edag"></p>
-      <button type="button" id="ekontrast"></button>
       ${Tal && isSecureContext
         ? `<button type="button" id="etala">Tala in tid</button><p>${EXEMPEL}</p>`
         : `<p class="ruta">${Tal ? 'Röstinmatning kräver att sidan öppnas med https.' : 'Den här webbläsaren saknar röstinmatning.'} Skriv tiden i fälten nedan.</p>`}
       <p id="esvar" role="status"></p>
+      <button type="button" id="ekontrast"></button>
       <section class="ruta" aria-labelledby="erub"><h2 id="erub"></h2>
         <dl><div><dt>Börjar:</dt><dd id="vs"></dd></div><div><dt>Slutar:</dt><dd id="ve"></dd></div><div><dt>Rast:</dt><dd id="vb"></dd></div></dl></section>
       <form novalidate>
@@ -38,8 +39,7 @@ export function enkelVy(ctx) {
         <label for="fs">Börjar, till exempel 0700<input id="fs" inputmode="numeric" autocomplete="off" maxlength="5"></label>
         <label for="fe">Slutar, till exempel 1600<input id="fe" inputmode="numeric" autocomplete="off" maxlength="5"></label>
         <label for="fb">Rast i minuter<input id="fb" inputmode="numeric" autocomplete="off" maxlength="4"></label>
-      </form>
-      <button type="button" id="evanlig">Till vanliga vyn</button></div>`;
+      </form></div>`;
     root = app.firstElementChild;
     $('#etala')?.addEventListener('click', tala);
     $('#erensa').addEventListener('click', rensa);
