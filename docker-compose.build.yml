@@ -1,0 +1,5 @@
+# Bygg från källkoden: docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  klockrent:
+    image: klockrent:local
+    build: .

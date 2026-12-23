@@ -1,0 +1,56 @@
+// All tidsräkning. Tider är minuter efter midnatt.
+// En dag: { s: start, e: slut, b: rast i minuter, i: in, o: ut, r: [[rast från, rast till]], c: 'plus' | 'nej', bq: rasten är inte ifylld }
+export const pad = n => String(n).padStart(2, '0');
+export const hm = m => m == null ? '' : pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+export const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+
+// '7', '0700', '7:00' och '7.30' blir minuter. null = tomt, NaN = fel.
+export function parse(v) {
+  v = v.trim();
+  if (!v) return null;
+  const m = v.match(/^(\d{1,2})[:. ](\d{2})$/) || v.match(/^(\d{1,2})(\d{2})$/) || v.match(/^(\d{1,2})$/);
+  if (!m) return NaN;
+  const h = +m[1], n = +(m[2] || 0);
+  return h < 24 && n < 60 ? h * 60 + n : NaN;
+}
+
+export const isOpen = d => d.i != null && d.o == null;
+export const onBreak = d => isOpen(d) && d.r?.length > 0 && d.r.at(-1)[1] == null;
+export const crossesMidnight = d => d.s != null && d.e != null && d.e <= d.s;
+
+// `out` är klockan just nu och används för ett pågående pass.
+export function calc(d, out) {
+  let { s, e, b = 0, i, o } = d;
+  o = o ?? out;
+  const r = { early: 0, after: 0, plus: 0, work: 0, minus: 0, tot: 0, br: 0, rs: [], done: d.i != null && d.o != null };
+  if (s != null && e != null && e <= s) e += 1440;
+  r.s = s; r.e = e;
+  if (i == null) return r;
+  // Instämpling efter midnatt på ett nattpass
+  if (s != null && e > 1440 && i < e - 1440) i += 1440;
+  if (o == null) o = i;
+  while (o < i) o += 1440;
+  r.i = i; r.o = o;
+  r.rs = (d.r || []).map(([x, y]) => {
+    if (x < i) x += 1440;
+    if (y == null) y = o; else while (y < x) y += 1440;
+    return [x, Math.max(x, y)];
+  });
+  const breaksIn = (x, y) => r.rs.reduce((n, [p, q]) => n + Math.max(0, Math.min(q, y) - Math.max(p, x)), 0);
+  r.br = r.rs.length ? r.rs.reduce((n, [p, q]) => n + q - p, 0) : b || 0;
+  // Tid före starttid räknas aldrig
+  const from = Math.max(i, s ?? i), to = e == null ? o : Math.min(o, e);
+  r.from = from;
+  r.early = s == null ? 0 : Math.max(0, Math.min(o, s) - i);
+  r.work = Math.max(0, to - from - breaksIn(from, to));
+  // Tid efter sluttid är plustid bara om man valt det
+  r.after = e == null ? 0 : Math.max(0, o - Math.max(e, i) - breaksIn(Math.max(e, i), o));
+  r.plus = d.c === 'plus' ? r.after : 0;
+  r.ask = r.done && r.after > 0 && !d.c;
+  if (r.done) {
+    if (!r.rs.length) r.work = Math.max(0, r.work - (b || 0));
+    if (e != null) r.minus = Math.max(0, e - s - (b || 0) - r.work);
+  }
+  r.tot = r.work + r.plus;
+  return r;
+}

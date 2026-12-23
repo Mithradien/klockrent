@@ -1,0 +1,71 @@
+<img src="public/icon.svg" alt="" width="72">
+
+# Klockrent
+
+**Stämpla in, stämpla ut.** En liten app för den som vill hålla koll på sin egen arbetstid i mobilen. Den körs i Docker hos dig, för en person per installation. [In English](#in-english)
+
+## Vad den gör
+
+- Lägg in dagens, morgondagens eller hela veckans arbetstider, och ändra när schemat ändras.
+- Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
+- Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
+- Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
+- Se räknad tid, plustid och minustid per vecka och månad. Ladda ner månaden till Excel.
+- Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
+
+## Installera
+
+Klistra in [docker-compose.yml](docker-compose.yml) som en stack, till exempel i Portainer, och sätt miljövariabeln `KLOCKRENT_PASSWORD`. Eller i en terminal, i samma mapp som filen:
+
+```sh
+echo "KLOCKRENT_PASSWORD='ditt-eget-lösenord'" > .env
+docker compose up -d
+```
+
+Öppna sedan `http://din-server:8080` i telefonen och logga in. Välj "Lägg till på hemskärmen" i webbläsaren så öppnas Klockrent som en app.
+
+| Variabel | Betydelse | Förval |
+| --- | --- | --- |
+| `KLOCKRENT_PASSWORD` | Lösenordet till appen, minst 8 tecken. Byter du det loggas alla telefoner ut. | krävs |
+| `KLOCKRENT_RAST` | Rast i minuter som föreslås för en ny dag. | `60` |
+
+Vill du bygga själv: `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
+
+### Använda den utanför hemmet
+
+Lägg den bakom en omvänd proxy med https, till exempel Caddy, Traefik eller Nginx Proxy Manager, eller använd VPN. Över vanlig http skickas lösenordet i klartext, och stödet för att starta appen utan täckning fungerar inte. Proxyn ska skicka `X-Forwarded-Proto` och Klockrent behöver en egen adress, som `klockrent.example.com`, inte en undermapp.
+
+### Säkerhetskopiera
+
+Allt ligger i volymen `klockrent-data`. Stoppa containern innan du kopierar den:
+
+```sh
+docker compose stop
+docker compose cp klockrent:/data ./klockrent-kopia
+docker compose start
+```
+
+## Så räknas tiden
+
+| Läge | Vad som händer |
+| --- | --- |
+| Du stämplar in före starttid | Tiden räknas från starttiden |
+| Du kommer sent | Tiden räknas från stämplingen, utan avrundning |
+| Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
+| Du går tidigare | Mellanskillnaden visas som minustid och dras inte från plustiden |
+| Rasten är inte ifylld | Dagens inlagda rast dras av och dagen markeras |
+| Sluttiden är före starttiden | Passet slutar dagen efter |
+
+## Utveckla
+
+Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js).
+
+## In English
+
+Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime.
+
+Paste [docker-compose.yml](docker-compose.yml) as a stack, set `KLOCKRENT_PASSWORD` (at least 8 characters), and open port 8080. `KLOCKRENT_RAST` is the default break in minutes. Data is kept in the `klockrent-data` volume. Put it behind an HTTPS reverse proxy if you use it outside your home network.
+
+## Licens
+
+[MIT](LICENSE). Typsnitten Inter och Space Grotesk har [egna licenser](public/fonts).

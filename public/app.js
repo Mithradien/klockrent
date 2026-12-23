@@ -1,0 +1,158 @@
+import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open} from './calc.js';
+const $=s=>document.querySelector(s),D=['Sön','Mån','Tis','Ons','Tor','Fre','Lör'];
+const k=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+const add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return k(d)},today=()=>k(new Date());
+const monday=s=>add(s,-((dt(s).getDay()+6)%7)),cap=s=>s[0].toUpperCase()+s.slice(1);
+const long=s=>cap(dt(s).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}));
+const weekNo=s=>{const d=dt(add(monday(s),3)),j=new Date(d.getFullYear(),0,4);return 1+Math.round((d-dt(add(monday(k(j)),3)))/6048e5)};
+let tab='idag',wk,mo,db,form=null,last='',undo=null,tid;
+const now=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+
+// Lagring: allt ritas direkt, köas i telefonen och skickas till servern. Kön överlever dålig täckning och omstart.
+const store={get(k,f){try{return JSON.parse(localStorage.getItem('klockrent.'+k))??f}catch{return f}},set(k,v){try{localStorage.setItem('klockrent.'+k,JSON.stringify(v))}catch{}}};
+let queue=store.get('queue',{}),busy=false;
+const api=(m,p,b)=>fetch('api/'+p,{method:m,headers:b===undefined?{}:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b),signal:AbortSignal.timeout(15000)});
+const waiting=()=>Object.keys(queue).length;
+function status(off){$('#sync').hidden=!(off&&waiting());$('#sync').textContent='Ingen kontakt med servern. Dina tider är sparade i telefonen och skickas senare.'}
+function save(old){for(const q of new Set([...Object.keys(old.days),...Object.keys(db.days)]))if(JSON.stringify(old.days[q])!==JSON.stringify(db.days[q]))queue[q]=db.days[q]??null;
+ if(JSON.stringify(old.tpl)!==JSON.stringify(db.tpl))queue.tpl=db.tpl;store.set('queue',queue);store.set('data',db);flush()}
+async function flush(){if(busy)return;busy=true;try{
+ while(waiting()){const q=Object.keys(queue)[0],v=queue[q],sent=JSON.stringify(v);
+  const res=q==='tpl'?await api('PUT','templates',v):v===null?await api('DELETE','days/'+q):await api('PUT','days/'+q,v);
+  if(res.status===401)return login();
+  if(res.status===400)toast('Servern kunde inte spara '+(q==='tpl'?'schemat':long(q).toLowerCase())+'.');else if(!res.ok)throw 0;
+  if(JSON.stringify(queue[q])===sent)delete queue[q];store.set('queue',queue)}
+ status(false)}catch{status(true)}finally{busy=false}}
+async function load(){await flush();let res;try{res=await api('GET','data')}catch{return}
+ if(res.status===401)return login();if(!res.ok)return;const x=await res.json();
+ for(const[q,v]of Object.entries(queue))if(q==='tpl')x.tpl=v;else if(v===null)delete x.days[q];else x.days[q]=v;
+ db=x;store.set('data',db);if($('nav').hidden||!form)render()}
+function login(msg){db=null;if($('#dlg').open)close();$('nav').hidden=true;
+ $('#app').innerHTML=`<form id="login"><img src="icon.svg" alt=""><h1>Klockrent</h1><p class="soft">Stämpla in, stämpla ut.</p><input type="text" name="username" value="klockrent" autocomplete="username" hidden><label for="pw">Lösenord<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Logga in</button><p id="lm" class="hotx" role="alert"></p></form>`}
+async function doLogin(){let res;const m=$('#lm');m.textContent='';try{res=await api('POST','login',{password:$('#pw').value})}catch{m.textContent='Ingen kontakt med servern.';return}
+ if(res.ok)return load();m.textContent=res.status===429?'För många försök. Vänta 15 minuter.':res.status===401?'Fel lösenord.':'Något gick fel på servern.'}
+const day=q=>db.days[q]||{},put=(q,d)=>{if(d.s==null&&d.i==null)delete db.days[q];else db.days[q]=d};
+function change(msg,fn){const old=JSON.stringify(db);fn();save(JSON.parse(old));render();toast(msg,old)}
+function toast(msg,old){undo=old||null;const t=$('#toast');t.innerHTML=`<span>${msg}</span>${old?'<button data-a="undo">Ångra</button>':'<span></span>'}`;t.hidden=false;clearTimeout(tid);tid=setTimeout(()=>t.hidden=true,6000)}
+
+function cur(){const y=add(today(),-1);return open(day(y))&&cross(day(y))&&day(today()).i==null?y:today()}
+const span=d=>d.s==null?'Ingen tid':hm(d.s)+(d.e==null?'':'–'+hm(d.e));
+
+function bar(d,out){const r=calc(d,out);let a=Math.min(r.s??1e9,r.i??1e9),z=Math.max(r.e??0,r.o??0);if(a>1e8)return'';z=Math.max(z,a+60);
+ const p=x=>(x-a)/(z-a)*100,seg=(c,x,y)=>y>x?`<i class="${c}" style="left:${p(x)}%;width:${Math.max(.8,p(y)-p(x))}%"></i>`:'';
+ let h=r.s!=null?seg('pl',r.s,r.e??z):'';
+ if(r.i!=null){const end=r.e==null?r.o:Math.min(r.o,r.e);h+=seg('n',r.i,Math.min(r.o,r.from))+seg('w',r.from,end)+seg(d.c==='plus'?'p':'n',Math.max(r.e??1e9,r.i),r.o)+r.rs.map(([x,y])=>seg('b',x,y)).join('')}
+ const lab=r.s!=null?[r.s,r.e]:[r.i,r.o>r.i?r.o:null];
+ const tk=lab.map(x=>x==null?'':`<span class="${p(x)<12?'a':p(x)>88?'z':''}" style="left:${p(x)}%">${hm(x)}</span>`).join('');
+ return`<div><div class="bar" aria-hidden="true">${h}</div><div class="ticks num">${tk}</div></div>`}
+const chips=()=>db.tpl.map((t,i)=>`<button type="button" class="num" data-a="tpl" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('');
+
+function vIdag(){const q=cur(),d=day(q),r=calc(d,open(d)?now():null),nx=add(q,1),n=day(nx),y=add(today(),-1);let st='',l=[];
+ if(d.i==null)st=d.s==null?'Lägg in din starttid, eller stämpla in direkt.':'Du är inte instämplad.';
+ else{l.push(['Instämplad',hm(d.i)]);
+  if(r.early)l.push(['Före starttid, räknas inte',dur(r.early)]);
+  r.rs.forEach(([x,y],j)=>l.push([onBreak(d)&&j===r.rs.length-1?`På rast sedan ${hm(x)}`:`Rast ${hm(x)}–${hm(y)}`,dur(y-x)]));
+  if(open(d)){l.push([r.early||d.s!=null?'Räknas från':'Räknas från stämplingen',hm(r.from)]);l.push(['Arbetad tid hittills',dur(r.work)]);if(r.after)l.push(['Efter sluttid, välj vid utstämpling',dur(r.after)])}
+  else{l.push(['Utstämplad',hm(d.o)]);if(r.after)l.push([d.c==='plus'?'Plustid':d.c?'Efter sluttid, räknas inte':'Efter sluttid, inte valt',dur(r.after),d.c==='plus']);if(!r.rs.length&&(d.b||d.bq))l.push([d.bq?'Rast, inte ifylld':'Rast',dur(d.b||0)]);if(r.minus)l.push(['Minustid',dur(r.minus)]);l.push(['Räknad tid',dur(r.tot)])}}
+ const done=d.o!=null;
+ return`<header class="row"><h1>${long(q)}</h1><span class="num" style="font-size:22px">${hm(now())}</span></header>
+ ${open(day(y))&&q!==y?`<div class="card"><p>Du stämplade aldrig ut i går.</p><button data-a="day" data-v="${y}">Fyll i sluttid för i går</button></div>`:''}
+ <section class="card"><div class="row"><p class="soft">Dagens arbetstid</p><button data-a="day" data-v="${q}">${d.s==null?'Lägg in':'Ändra'}</button></div>
+ ${d.s==null?`<h2>Ingen tid inlagd</h2><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${q}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:`<p class="num big">${span(d)}</p>`}
+ ${bar(d,open(d)?now():null)}${st?`<p class="soft">${st}</p>`:''}
+ ${l.length?`<div class="lines">${l.map(x=>`<div class="row"><span class="${x[2]?'hotx':'soft'}">${x[0]}</span><b class="num ${x[2]?'hotx':''}">${x[1]}</b></div>`).join('')}</div>`:''}
+ ${done?d.bq||r.ask?`<button class="hot" data-a="ask" data-v="${q}">Fyll i ${d.bq?'rast':''}${d.bq&&r.ask?' och ':''}${r.ask?'plustid':''}</button>`:(r.after||!d.r?.length?`<button data-a="ask" data-v="${q}">Ändra ${[d.r?.length?'':'rast',r.after?'plustid':''].filter(Boolean).join(' och ')}</button>`:'')+'<p class="soft">Klart för dagen.</p>':open(d)?`${onBreak(d)?'<p><b>Du är på rast.</b></p>':''}<button id="brk" class="${onBreak(d)?'main':''}" data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'} ${hm(now())}</button><button id="stamp" class="${onBreak(d)?'':'main'}" data-a="stamp">Stämpla ut ${hm(now())}</button>`:`<button id="stamp" class="main" data-a="stamp">Stämpla in ${hm(now())}</button>`}</section>
+ <section class="card"><div class="row"><div><p class="soft">${q===today()?'I morgon':'Nästa dag'}, ${long(nx).toLowerCase()}</p><h2 class="num" style="margin-top:4px">${n.s==null?'Ingen tid inlagd':span(n)}</h2></div><button data-a="day" data-v="${nx}">${n.s==null?'Lägg in':'Ändra'}</button></div>
+ ${n.s==null?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>`}
+const totals=qs=>qs.reduce((a,q)=>{const r=calc(day(q));if(r.done){a.t+=r.tot;a.p+=r.plus;a.m+=r.minus}return a},{t:0,p:0,m:0});
+const sums=x=>`<section class="sum"><div><span class="soft">Räknad tid</span><b class="num">${dur(x.t)}</b></div><div><span class="soft">Plustid</span><b class="num hotx">${dur(x.p)}</b></div><div><span class="soft">Minustid</span><b class="num">${dur(x.m)}</b></div></section>`;
+function vVecka(){wk=wk||monday(today());const qs=[...Array(7)].map((_,i)=>add(wk,i));
+ return`<header class="row"><h1>Vecka ${weekNo(wk)}</h1><div class="chips"><button data-a="wk" data-v="-7" aria-label="Föregående vecka">‹</button><button data-a="wk" data-v="7" aria-label="Nästa vecka">›</button></div></header>
+ <button class="main" data-a="week">Lägg in tider för veckan</button>${sums(totals(qs))}
+ <div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}" class="${q===today()?'t':''}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num ${d.s==null?'soft':''}">${span(d)}${d.i!=null?`<br><small class="soft">Stämplat ${hm(d.i)}–${hm(d.o)}</small>`:''}</span><span class="r num">${r.done?dur(r.tot):onBreak(d)?'På rast':open(d)?'Pågår':''}${d.bq?'<br><small class="hotx">Fyll i rast</small>':r.ask?'<br><small class="hotx">Välj plustid</small>':r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div>
+ <section class="card"><h2>Mina scheman</h2><p class="soft">Snabbval när du lägger in en dag. Du sparar nya från dagens formulär.</p><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="rmtpl" data-v="${i}" aria-label="Ta bort ${hm(t[0])} till ${hm(t[1])}">${hm(t[0])}–${hm(t[1])} &nbsp;×</button>`).join('')||'<span class="soft">Inga sparade.</span>'}</div></section>`}
+const moDays=()=>Object.keys(db.days).filter(q=>q.startsWith(mo)&&calc(day(q)).done).sort();
+function vRapport(){mo=mo||today().slice(0,7);const qs=moDays(),n=qs.filter(q=>calc(day(q)).ask||day(q).bq).length;
+ return`<header class="row"><h1>${cap(dt(mo+'-01').toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h1><div class="chips"><button data-a="mo" data-v="-1" aria-label="Föregående månad">‹</button><button data-a="mo" data-v="1" aria-label="Nästa månad">›</button></div></header>${sums(totals(qs))}
+ ${n?`<p class="hotx">${n} ${n>1?'dagar':'dag'} saknar rast eller val av plustid.</p>`:''}
+ ${qs.length?`<div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num">${hm(d.i)}–${hm(d.o)}${r.minus?`<br><small class="soft">${dur(r.minus)} minus</small>`:''}</span><span class="r num">${dur(r.tot)}${r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div><button class="main" data-a="file">Ladda ner till Excel</button><button data-a="copy">Kopiera rapporten</button>`:'<p class="soft">Inga färdiga dagar den här månaden.</p>'}<button class="link" data-a="logout">Logga ut</button>`}
+function render(){if(!db)return;$('nav').hidden=false;$('#app').innerHTML={idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));
+ last=today()+hm(now())}
+
+const fld=(id,l,v,ph='')=>`<label for="${id}">${l}<input id="${id}" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="${ph}" value="${v??''}"></label>`;
+const brow=(x,j)=>`<div class="f two">${fld('ra'+j,'Rast började',hm(x[0]))}${fld('rb'+j,'Rast slutade',hm(x[1]))}</div>`;
+function show(h){$('#dlg').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()}
+function sheetDay(q){const d=day(q);form={t:'day',q,c:d.c};
+ show(`<form><h2 id="dt">${long(q)}</h2>${db.tpl.length?`<div class="chips">${chips()}</div>`:''}
+ <div class="f">${fld('s','Starttid',hm(d.s),'0700')}${fld('e','Sluttid',hm(d.e),'1600')}${fld('b','Rast, min',d.b??db.rast)}</div>
+ ${q<=today()?`<div class="f two">${fld('i','Stämplade in',hm(d.i))}${fld('o','Stämplade ut',hm(d.o))}</div><div id="rs" style="display:grid;gap:10px">${(d.r||[]).map(brow).join('')}</div><button type="button" class="link" style="justify-self:start" data-a="addr">Lägg till stämplad rast</button>`:''}
+ <div id="aft"></div><p id="pre" aria-live="polite" class="soft"></p>
+ <button type="button" data-a="savetpl" class="link" style="justify-self:start">Spara tiden som ett av mina scheman</button>
+ <div class="act"><button type="button" data-a="close">Avbryt</button><button class="main">Spara</button></div>
+ ${db.days[q]?`<button type="button" class="link" data-a="off" data-v="${q}">Ta bort dagens tider</button>`:''}</form>`);pre()}
+function read(){const g=id=>$('#'+id)?parse($('#'+id).value):null,d={s:g('s'),e:g('e'),i:g('i'),o:g('o'),b:+$('#b').value||0};if(form.c)d.c=form.c;
+ const rs=[...document.querySelectorAll('#rs .f')].map((_,j)=>[g('ra'+j),g('rb'+j)]).filter(x=>x[0]!=null||x[1]!=null);if(rs.length)d.r=rs;
+ let err='';if([d.s,d.e,d.i,d.o,...rs.flat()].some(Number.isNaN))err='Skriv tiden som 0700 eller 07:00.';else if(!/^\s*\d*\s*$/.test($('#b').value))err='Rasten anges i minuter.';else if(d.e!=null&&d.s==null)err='Fyll i starttid också.';else if(d.o!=null&&d.i==null)err='Fyll i när du stämplade in.';else if(rs.length&&d.i==null)err='Fyll i när du stämplade in.';else if(rs.some((x,j)=>x[0]==null||(x[1]==null&&(d.o!=null||j<rs.length-1))))err='Fyll i både början och slut på rasten.';else if(d.o!=null&&calc(d).rs.some(x=>x[1]>calc(d).o))err='Rasten ligger utanför den stämplade tiden.';
+ return{d,err}}
+function pre(){if(form?.t==='end'){const{d,err}=readEnd(),r=err?{}:calc(d),p=$('#pre'),tm=$('#ra0')?.value||$('#rb0')?.value;p.className=err?'hotx':'';p.textContent=err||`Rast ${dur(r.br)}. Räknad tid ${dur(r.tot)}.`;
+  document.querySelectorAll('#bc button').forEach(b=>b.setAttribute('aria-pressed',!tm&&b.dataset.v===String(+$('#bm').value||0)));document.querySelectorAll('#dlg [data-a=c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===form.c));return}
+ if(form?.t!=='day')return;const{d,err}=read(),r=err?{}:calc(d),p=$('#pre');p.className=err?'hotx':'soft';
+ $('#aft').innerHTML=r.done&&r.after?`<p style="margin-bottom:8px">${dur(r.after)} efter sluttid</p><div class="act"><button type="button" data-a="c" data-v="plus" aria-pressed="${form.c==='plus'}">Plustid</button><button type="button" data-a="c" data-v="nej" aria-pressed="${form.c==='nej'}">Räknas inte</button></div>`:'';
+ p.textContent=err||(r.done?'Räknad tid: '+dur(r.tot):d.s!=null&&d.e!=null?'Passet är '+dur(Math.max(0,r.e-r.s-d.b))+' efter rast'+(cross(d)?' och slutar dagen efter.':'.'):'Du kan spara med bara starttid.')}
+function sheetWeek(){form={t:'week',b:{}};show(`<form><h2 id="dt">Tider för vecka ${weekNo(wk)}</h2>
+ <div><p class="soft" style="margin-bottom:8px">Fyll tomma dagar måndag till fredag med</p><div class="chips">${chips()}<button type="button" data-a="prev">Samma som förra veckan</button></div></div>
+ <div style="display:grid;gap:8px"><div class="wk soft" aria-hidden="true"><small>Dag</small><small>Starttid</small><small>Sluttid</small></div>
+ ${[...Array(7)].map((_,i)=>{const q=add(wk,i),d=day(q),x=dt(q),n=D[x.getDay()];return`<div class="wk"><span><b>${n}</b> <small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><input id="s${i}" aria-label="${n} starttid" inputmode="numeric" autocomplete="off" maxlength="5" value="${hm(d.s)}"><input id="e${i}" aria-label="${n} sluttid" inputmode="numeric" autocomplete="off" maxlength="5" value="${hm(d.e)}"></div>`}).join('')}</div>
+ <p id="pre" aria-live="polite" class="hotx"></p><div class="act"><button type="button" data-a="close">Avbryt</button><button class="main">Spara veckan</button></div></form>`)}
+function ask(q){const d=day(q),r=calc(d),st=d.r?.length;form={t:'end',q,c:d.c};show(`<form><div><h2 id="dt">${hm(d.i)}–${hm(d.o)}</h2><p class="soft" style="margin-top:4px">${long(q)}</p></div>
+ ${st?`<p>Rast ${d.r.map(x=>hm(x[0])+'–'+hm(x[1])).join(', ')}</p>`:`<div style="display:grid;gap:12px"><h2>Hur lång rast hade du?</h2><div class="chips" id="bc">${[0,30,45,60].map(m=>`<button type="button" data-a="bm" data-v="${m}">${m?m+' min':'Ingen'}</button>`).join('')}</div>
+ <div class="f">${fld('bm','Minuter',d.b??db.rast)}${fld('ra0','Eller från','','1200')}${fld('rb0','Till','','1230')}</div></div>`}
+ ${r.after?`<div style="display:grid;gap:12px"><h2>${dur(r.after)} efter sluttid ${hm(d.e)}</h2><div class="act"><button type="button" data-a="c" data-v="plus">Plustid</button><button type="button" data-a="c" data-v="nej">Räknas inte</button></div></div>`:''}
+ <p id="pre" aria-live="polite"></p><div class="act"><button type="button" data-a="close">Fyll i senare</button><button class="main">Spara</button></div></form>`);pre()}
+function readEnd(){const d={...day(form.q),c:form.c};let err='';delete d.bq;if($('#bm')){const a=parse($('#ra0').value),b=parse($('#rb0').value),m=$('#bm').value.trim();
+  if(Number.isNaN(a)||Number.isNaN(b))err='Skriv tiden som 1200 eller 12:00.';else if((a==null)!==(b==null))err='Fyll i både från och till.';else if(!/^\d*$/.test(m))err='Rasten anges i minuter.';
+  else if(a!=null){d.r=[[a,b]];const r=calc(d);if(r.rs[0][1]>r.o)err='Rasten ligger utanför den stämplade tiden.'}else{d.b=+m||0;const r=calc(d);if(d.b>r.o-r.i)err='Rasten är längre än passet.'}}
+ return{d,err}}
+const close=()=>{form=null;$('#dlg').close()};
+const A={
+ tab(v){tab=v;wk=mo=null;render();scrollTo(0,0)},
+ wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
+ day:sheetDay,week:sheetWeek,ask,close,
+ undo(){if(undo){const old=db;db=JSON.parse(undo);undo=null;save(old);render();$('#toast').hidden=true}},
+ quick(v,b){const t=db.tpl[v],q=b.dataset.d;change(`${hm(t[0])}–${hm(t[1])} är inlagt.`,()=>put(q,{...day(q),s:t[0],e:t[1],b:t[2]}))},
+ addr(){const n=document.querySelectorAll('#rs .f').length;$('#rs').insertAdjacentHTML('beforeend',brow([null,null],n));$('#ra'+n).focus()},
+ brk(){const q=cur(),d={...day(q)},n=now(),rs=(d.r||[]).map(x=>[...x]),on=onBreak(d),l=on?rs.at(-1)[0]:rs.at(-1)?.[1]??d.i;
+  if(n<l&&!cross(d))return toast('Klockan är före senaste stämplingen '+hm(l)+'.');
+  if(on)rs.at(-1)[1]=n;else rs.push([n,null]);d.r=rs;change((on?'Rasten är slut ':'Rast från ')+hm(n)+'.',()=>put(q,d))},
+ stamp(){const q=cur(),d={...day(q)},n=now();
+  if(!open(d))return change('Instämplad '+hm(n)+(d.s!=null&&calc({...d,i:n}).i<d.s?'. Räknas från '+hm(d.s)+'.':'.'),()=>put(q,{...d,i:n}));
+  const l=Math.max(d.i,...(d.r||[]).flat());if(n<l&&!cross(d))return toast('Klockan är före senaste stämplingen '+hm(l)+'.');
+  if(onBreak(d))d.r=d.r.map(x=>[x[0],x[1]??n]);
+  change('Utstämplad '+hm(n)+'.',()=>put(q,{...d,o:n,c:undefined,bq:!d.r?.length||undefined}));if(day(q).bq||calc(day(q)).after)ask(q)},
+ bm(v){$('#bm').value=v;$('#ra0').value=$('#rb0').value='';pre()},
+ c(v){form.c=v;pre()},
+ tpl(v){const t=db.tpl[v];if(form.t==='day'){$('#s').value=hm(t[0]);$('#e').value=hm(t[1]);$('#b').value=t[2];pre()}
+  else for(let i=0;i<5;i++)if(!$('#s'+i).value&&!$('#e'+i).value){$('#s'+i).value=hm(t[0]);$('#e'+i).value=hm(t[1]);form.b[i]=t[2]}},
+ prev(){for(let i=0;i<7;i++){const d=day(add(wk,i-7));if(d.s!=null&&!$('#s'+i).value){$('#s'+i).value=hm(d.s);$('#e'+i).value=hm(d.e);form.b[i]=d.b}}},
+ savetpl(){const{d,err}=read();if(err||d.s==null||d.e==null){$('#pre').className='hotx';$('#pre').textContent=err||'Fyll i start och slut först.';return}
+  if(!db.tpl.some(t=>t[0]===d.s&&t[1]===d.e)){const old=structuredClone(db);db.tpl.push([d.s,d.e,d.b]);db.tpl.sort((a,b)=>a[0]-b[0]);save(old);render()}$('#pre').className='soft';$('#pre').textContent=`${hm(d.s)}–${hm(d.e)} finns bland dina scheman.`},
+ rmtpl(v){change('Schemat är borttaget.',()=>db.tpl.splice(v,1))},off(v){close();change('Dagens tider är borttagna.',()=>delete db.days[v])},
+ async copy(){try{await navigator.clipboard.writeText(table('\t'));toast('Rapporten är kopierad. Klistra in den i Excel.')}catch{toast('Kopiering kräver https. Ladda ner filen i stället.')}},
+ file(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+table(';')],{type:'text/csv;charset=utf-8'}));a.download='klockrent-'+mo+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},
+ async logout(){await flush();if(waiting())return toast('Vänta med att logga ut. Allt är inte skickat till servern än.');try{await api('POST','logout',{})}catch{return toast('Ingen kontakt med servern.')}localStorage.removeItem('klockrent.data');login()}};
+const table=sep=>['Datum;Start;Slut;In;Ut;Rast min;Räknad min;Plustid min;Minustid min'.replaceAll(';',sep),...moDays().map(q=>{const d=day(q),r=calc(d);return[q,hm(d.s),hm(d.e),hm(d.i),hm(d.o),r.br,r.tot,r.plus,r.minus].join(sep)})].join('\r\n');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v,b)});
+$('#dlg').addEventListener('input',e=>{if(form?.t==='end'){if(e.target.id==='bm')$('#ra0').value=$('#rb0').value='';else $('#bm').value=''}pre()});
+$('#dlg').addEventListener('close',()=>form=null);
+$('#dlg').addEventListener('focusout',e=>{if(e.target.matches('input')&&!['b','bm'].includes(e.target.id)){const m=parse(e.target.value);if(m!=null&&!Number.isNaN(m))e.target.value=hm(m)}});
+$('#dlg').addEventListener('submit',e=>{e.preventDefault();if(form.t==='end'){const{d,err}=readEnd(),q=form.q;if(err)return pre();if(calc(d).after&&!d.c){$('#pre').className='hotx';$('#pre').textContent='Välj om tiden efter schemat är plustid.';return}close();return change('Sparat.',()=>put(q,d))}
+ if(form.t==='day'){const{d,err}=read(),q=form.q;if(err)return pre();const r=calc(d);if(!r.after)delete d.c;close();change('Sparat.',()=>put(q,d))}
+ else if(form.t==='week'){const v=[];for(let i=0;i<7;i++){const s=parse($('#s'+i).value),x=parse($('#e'+i).value);if(Number.isNaN(s)||Number.isNaN(x)||(x!=null&&s==null)){$('#pre').textContent=D[(i+1)%7]+': skriv tiden som 0700, med starttid först.';return}v.push([s,x])}
+  const b=form.b;close();change('Veckan är sparad.',()=>v.forEach(([s,x],i)=>{const q=add(wk,i),d={...day(q),s,e:x};d.b=b[i]??d.b??db.rast;put(q,d)}))}});
+$('#app').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login')doLogin()});
+setInterval(()=>{if(db&&last!==today()+hm(now()))render();if(waiting()&&db)flush()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db&&!form)load()});
+addEventListener('online',()=>db&&flush());
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+db=store.get('data',null);render();load().then(()=>{if(!db&&$('nav').hidden&&!$('#login'))$('#app').innerHTML='<h1>Klockrent</h1><p>Ingen kontakt med servern. Kontrollera nätet och ladda om sidan.</p>'});

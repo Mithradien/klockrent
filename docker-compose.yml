@@ -1,0 +1,16 @@
+services:
+  klockrent:
+    image: ghcr.io/mithradien/klockrent:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Ditt eget lösenord, minst 8 tecken. / Your own password, at least 8 characters.
+      KLOCKRENT_PASSWORD: "${KLOCKRENT_PASSWORD:-byt-mig-nu}"
+      # Rast i minuter som föreslås för en ny dag. / Default break in minutes.
+      KLOCKRENT_RAST: "${KLOCKRENT_RAST:-60}"
+    volumes:
+      - klockrent-data:/data
+
+volumes:
+  klockrent-data:
