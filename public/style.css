@@ -11,6 +11,7 @@ button{min-height:44px;border:1px solid var(--line);background:var(--card);borde
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 button.hot{background:var(--hot);color:var(--onhot);border-color:var(--hot);font-weight:600}
+button.simple{width:100%;min-height:72px;border:3px solid var(--ink);font-size:22px;font-weight:700;line-height:1.2}
 button.link{border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:8px 4px}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .soft{color:var(--soft)}small{font-size:14px}.hotx{color:var(--hot);font-weight:600}

@@ -19,7 +19,7 @@
 
 ## Enkel vy
 
-Länken finns längst ner på Idag, eller lägg till `#enkel` efter adressen. Appen öppnas sedan i samma vy tills du väljer "Till vanliga vyn". Du kan byta mellan svart och vit bakgrund.
+Tryck på "Enkel vy / Högkontrast" på Idag, i översikten eller på inloggningssidan, eller lägg till `#enkel` efter adressen. Appen öppnas sedan i samma vy tills du väljer "Tillbaka till vanliga vyn". Du kan byta mellan svart och vit bakgrund.
 
 Tryck på "Tala in tid" och säg till exempel "börjar halv åtta, slutar fyra, rast 30 minuter". Kontrollera tiderna och tryck på Spara. De sparas som dagens inlagda arbetstid, precis som när du skriver in den. Dina stämplingar ändras inte.
 
