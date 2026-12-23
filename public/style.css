@@ -78,3 +78,13 @@ summary{cursor:pointer}.scroll{overflow-x:auto}table{width:100%;border-collapse:
 /* Summa och spara syns hela tiden, även när listan rullas */
 dialog .plan{padding-bottom:0}.foot{position:sticky;bottom:0;background:var(--card);display:grid;gap:10px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px))}
 @media(min-width:900px){dialog:has(.plan){width:560px}.wk{gap:10px;grid-template-columns:64px 1fr 1fr .72fr 56px}}
+/* Enkel vy: bara svart och vitt */
+:root[data-enkel]{--bg:#000;--ink:#fff;--card:#000;--soft:#fff;--line:#fff;--hot:#fff;--onhot:#000;color-scheme:dark}
+:root[data-enkel=vit]{--bg:#fff;--ink:#000;--card:#fff;--soft:#000;--line:#000;--hot:#000;--onhot:#fff;color-scheme:light}
+[data-enkel] nav{display:none}[data-enkel] main{padding-top:calc(24px + env(safe-area-inset-top,0px));padding-bottom:110px}[data-enkel] #app{max-width:640px}[data-enkel] #sync{bottom:0;font-size:20px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+[data-enkel] :is(button,input){border:4px solid var(--ink)}[data-enkel] :is(button,input,h1):focus-visible{outline:6px solid var(--ink);outline-offset:5px}[data-enkel] #login{font-size:22px}[data-enkel] #login :is(label,button,input){font-size:24px}
+#enkel{display:grid;gap:28px;font-size:24px;line-height:1.4;overflow-wrap:break-word}#enkel h1{font-size:40px;font-weight:700}#enkel h2{font-size:30px;font-weight:700}#enkel p:empty{display:none}
+#enkel button{min-height:84px;width:100%;font-size:28px;font-weight:700;line-height:1.2;padding:14px 18px;border-radius:14px}#enkel button[hidden]{display:none}#enkel button.fylld{background:var(--ink);color:var(--bg)}
+#enkel #etala{min-height:min(240px,34vh);font-size:44px;border-width:8px}
+#enkel .ruta{border:4px solid var(--ink);border-radius:14px;padding:18px}#enkel dl{margin:16px 0 0;display:grid;gap:12px}#enkel dl div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:16px}#enkel dt{font-size:28px}#enkel dd{margin:0;font-size:38px;font-weight:700;font-variant-numeric:tabular-nums}
+#enkel form{display:grid;gap:24px}#enkel form h2{margin-top:12px}#enkel label{font-size:24px;gap:10px;font-weight:600}#enkel input{height:84px;font-size:38px;font-weight:700;border-radius:14px;padding:0 18px}

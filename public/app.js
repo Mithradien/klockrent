@@ -37,6 +37,16 @@ let events=null;
 function listen(){if(events&&events.readyState!==2||document.hidden)return;events=new EventSource('api/events');events.onopen=live;events.onerror=live;events.onmessage=()=>load()}
 function hush(){events?.close();events=null}
 const live=()=>{const n=$('#live');if(n){const on=events?.readyState===1;n.textContent=on?'Uppdateras direkt':'Ingen kontakt med servern';n.className=on?'soft on':'soft'}};
+// Enkel vy hämtas först när den används. Valet ligger kvar i telefonen, så att appen öppnas i samma vy nästa gång.
+let simple=null;
+const look=()=>{const v=tab==='enkel'?store.get('kontrast','svart'):null,c=v==='vit'?'#ffffff':'#000000';if(v)document.documentElement.dataset.enkel=v;else delete document.documentElement.dataset.enkel;
+ document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.dataset.c??=m.content;m.content=v?c:m.dataset.c})};
+const home=()=>{tab=wide.matches?'oversikt':'idag';drawn=null;look()};
+async function drawSimple(){try{simple??=(await import('./enkel.js')).enkelVy({day,datum:long,idag:cur,rast:()=>db.rast,kontrast:()=>store.get('kontrast','svart'),
+  bytKontrast(){store.set('kontrast',store.get('kontrast','svart')==='svart'?'vit':'svart');look()},lämna:()=>A.vanlig(),
+  spara(q,v,b){const old=structuredClone(db),was=old.days[q],d=applyShift(day(q),v),back=x=>{const o=structuredClone(db);if(x)db.days[q]=x;else delete db.days[q];save(o)};if(b)delete d.bq;put(q,d);save(old);return()=>back(was)}})}
+ catch{if(tab==='enkel'){home();render();toast('Enkel vy kunde inte hämtas. Försök igen när du har täckning.')}return}
+ if(tab==='enkel'&&db)simple.rita($('#app'))}
 function login(msg){db=null;hush();$('#app').className='';$('#tip').hidden=true;if($('#dlg').open)close();$('nav').hidden=true;
  $('#app').innerHTML=`<form id="login"><img src="icon.svg" alt=""><h1>Klockrent</h1><p class="soft">Stämpla in, stämpla ut.</p><input type="text" name="username" value="klockrent" autocomplete="username" hidden><label for="pw">Lösenord<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Logga in</button><p id="lm" class="hotx" role="alert"></p></form>`}
 async function doLogin(){let res;const m=$('#lm');m.textContent='';try{res=await api('POST','login',{password:$('#pw').value})}catch{m.textContent='Ingen kontakt med servern.';return}
@@ -73,7 +83,8 @@ function vIdag(){const q=cur(),d=day(q),r=calc(d,open(d)?now():null),nx=add(q,1)
  ${l.length?`<div class="lines">${l.map(x=>`<div class="row"><span class="${x[2]?'hotx':'soft'}">${x[0]}</span><b class="num ${x[2]?'hotx':''}">${x[1]}</b></div>`).join('')}</div>`:''}
  ${done?d.bq||r.ask?`<button class="hot" data-a="ask" data-v="${q}">Fyll i ${d.bq?'rast':''}${d.bq&&r.ask?' och ':''}${r.ask?'plustid':''}</button>`:(r.after||!d.r?.length?`<button data-a="ask" data-v="${q}">Ändra ${[d.r?.length?'':'rast',r.after?'plustid':''].filter(Boolean).join(' och ')}</button>`:'')+'<p class="soft">Klart för dagen.</p>':open(d)?`${onBreak(d)?'<p><b>Du är på rast.</b></p>':''}<button id="brk" class="${onBreak(d)?'main':''}" data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'} ${hm(now())}</button><button id="stamp" class="${onBreak(d)?'':'main'}" data-a="stamp">Stämpla ut ${hm(now())}</button>`:`<button id="stamp" class="main" data-a="stamp">Stämpla in ${hm(now())}</button>`}</section>
  <section class="card"><div class="row"><div><p class="soft">${q===today()?'I morgon':'Nästa dag'}, ${long(nx).toLowerCase()}</p><h2 class="num" style="margin-top:4px">${n.s==null?'Ingen tid inlagd':span(n)}</h2></div><button data-a="day" data-v="${nx}">${n.s==null?'Lägg in':'Ändra'}</button></div>
- ${n.s==null?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>`}
+ ${n.s==null?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>
+ <button class="link" data-a="enkel">Enkel vy med stor text och röst</button>`}
 const totals=qs=>qs.reduce((a,q)=>{const r=calc(day(q));if(r.done){a.t+=r.tot;a.p+=r.plus;a.m+=r.minus}return a},{t:0,p:0,m:0});
 const sums=(x,qs)=>`<section class="sum"><div><span class="soft">Räknad tid</span><b class="num">${dur(x.t)}</b></div><div><span class="soft">Plustid</span><b class="num hotx">${dur(x.p)}</b></div><div><span class="soft">Minustid</span><b class="num">${dur(x.m)}</b></div></section><p class="soft">Schemalagt: ${dur(qs.reduce((n,q)=>n+plan(day(q)),0))} efter rast.</p>`;
 function vVecka(){wk=wk||monday(today());const qs=[...Array(7)].map((_,i)=>add(wk,i));
@@ -127,7 +138,7 @@ function draw(){if(!$('#c1'))return;const sl=slots(period().days),title=period()
  stacked($('#c1'),{slots:sl,fmt:h,label:'Stapeldiagram över räknad tid. Siffrorna finns i tabellen nedanför.',height:260,prev,ago,tip:s=>[...(s.n?[['Arbetstid',dur(s.work),'work'],['Plustid',dur(s.plus),'plus'],['Totalt',dur(s.work+s.plus)]]:s.plan?[]:[['Ingen tid','']]),...(s.plan?[['Schemalagt',dur(s.plan),'plan']]:[])]});
  line($('#c2'),{slots:sl,fmt:h,end:dur,animate,ago,label:'Linjediagram över summerad plustid.',tip:s=>s.value==null?[['Inte än','']]:[['Plustid hittills',dur(s.value),'plus'],[yr?'Under månaden':'Den här dagen',dur(s.plus)]]});
  spans($('#c3'),{slots:sl,fmt:hm,prev,ago,label:'Diagram över in- och utstämpling.',tip:s=>[...(s.n?[[yr?'In, snitt':'In',hm(s.from)],[yr?'Ut, snitt':'Ut',hm(s.to)]]:s.s0==null?[['Ingen tid','']]:[]),...(s.s0==null?[]:[[yr?'Schema, snitt':'Schema',hm(s.s0)+'–'+hm(s.s1),'plan']])]})}
-function render(){if(!db)return;$('nav').hidden=false;const dt0=$('#app details')?.open;$('#tip').hidden=true;$('#app').className=tab==='oversikt'?'wide':'';$('#app').innerHTML={oversikt:vOversikt,idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
+function render(){if(!db)return;$('nav').hidden=false;if(tab==='enkel'){last=today()+hm(now());$('#tip').hidden=true;$('#app').className='';return drawSimple()}const dt0=$('#app details')?.open;$('#tip').hidden=true;$('#app').className=tab==='oversikt'?'wide':'';$('#app').innerHTML={oversikt:vOversikt,idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
  if(tab==='oversikt'){if(dt0&&$('#app details'))$('#app details').open=true;draw();live()}
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));
  last=today()+hm(now())}
@@ -199,6 +210,8 @@ const close=()=>{form=null;$('#dlg').close()};
 const mayClose=()=>{if(form?.t!=='week'||form.sure||!dirtyWeeks().length)return true;form.sure=true;paintWeek('Du har osparade tider. Avbryt en gång till för att kasta dem.');return false};
 const A={
  tab(v){tab=v;drawn=null;wk=mo=null;render();scrollTo(0,0)},
+ async enkel(){tab='enkel';store.set('enkel',true);look();$('#toast').hidden=true;if(!db)return;await render();if(tab==='enkel')simple.fokus();scrollTo(0,0)},
+ vanlig(){store.set('enkel',false);if(location.hash==='#enkel')history.replaceState(null,'',location.pathname);home();if(db)render();scrollTo(0,0)},
  per(v){per=v;render()},ref(v){if(v==='0')ref=today();else if(per==='week')ref=add(ref,7*v);else{const d=dt(ref.slice(0,7)+'-01');d.setMonth(d.getMonth()+(per==='year'?12:1)*v);ref=k(d)}render()},
  wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
  day:sheetDay,week:sheetWeek,ask,close(){if(mayClose())close()},
@@ -244,4 +257,6 @@ let moved=false;wide.addEventListener('change',()=>{if(!wide.matches&&tab==='ove
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();else if(db)load()});
 addEventListener('online',()=>db&&flush());
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('hashchange',()=>{if(location.hash==='#enkel'&&tab!=='enkel')A.enkel()});
+if(location.hash==='#enkel')store.set('enkel',true);if(store.get('enkel',false)){tab='enkel';look()}
 db=store.get('data',null);render();load().then(()=>{if(!db&&$('nav').hidden&&!$('#login'))$('#app').innerHTML='<h1>Klockrent</h1><p>Ingen kontakt med servern. Kontrollera nätet och ladda om sidan.</p>'});
