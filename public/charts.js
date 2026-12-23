@@ -53,12 +53,19 @@ const column = (parent, cx, w, top, bottom, cls, round = true) => {
   if (h > 0) el('path', { class: cls, d: `M${x} ${bottom}V${top + r}q0 ${-r} ${r} ${-r}H${x + w - r}q${r} 0 ${r} ${r}V${bottom}z` }, parent);
 };
 
+// Grupp för en stapel som växer från basen. was = förra höjden som andel av den nya: 0 växer från noll, 1 står still.
+// ago = millisekunder sedan animationen började, så att en omritning mitt i fortsätter där den var.
+const growing = (parent, base, was, i, n, ago = 0) => el('g', was === 1 ? {} : { class: 'grow', style: `--was:${was};transform-origin:0 ${base}px;animation-delay:${Math.round(i / n * 400 - ago)}ms` }, parent);
+const ratio = (before, after) => after > 0 ? (before || 0) / after : 1;
+
+// prev = förra värdena när samma period ritas om: då rör sig bara det som ändrats. Utan prev växer alla staplar fram.
 export function stacked(box, o) {
   const f = frame(box, { ...o, max: Math.max(60, ...o.slots.map(s => s.work + s.plus)) });
   o.slots.forEach((s, i) => {
+    const p = o.prev?.[i], g = growing(f.marks, f.y(0), ratio(p ? p.work + p.plus : 0, s.work + s.plus), i, o.slots.length, o.ago);
     const mid = f.y(s.work), top = f.y(s.work + s.plus), both = s.work > 0 && s.plus > 0;
-    column(f.marks, f.x(i), f.thick, mid, f.y(0), 'work', !both);
-    if (s.plus > 0) column(f.marks, f.x(i), f.thick, Math.min(top, mid - (both ? 4 : 2)), mid - (both ? 2 : 0), 'plus');
+    column(g, f.x(i), f.thick, mid, f.y(0), 'work', !both);
+    if (s.plus > 0) column(g, f.x(i), f.thick, Math.min(top, mid - (both ? 4 : 2)), mid - (both ? 2 : 0), 'plus');
   });
 }
 
@@ -86,10 +93,10 @@ export function line(box, o) {
   const d = smooth(pts), [ex, ey] = pts.at(-1);
   const grad = el('linearGradient', { id: 'fade', x1: 0, y1: 0, x2: 0, y2: 1 }, el('defs', {}, f.marks));
   el('stop', { offset: 0, class: 'fade0' }, grad); el('stop', { offset: 1, class: 'fade1' }, grad);
-  const g = el('g', { class: o.animate ? 'reveal' : '' }, f.marks);
+  const g = el('g', { class: o.animate ? 'reveal' : '', style: `animation-delay:${-(o.ago || 0)}ms` }, f.marks);
   el('path', { class: 'area', d: `${d}V${f.y(0)}H${pts[0][0]}z` }, g);
   const path = el('path', { class: 'line', d }, g);
-  const end = el('g', { class: o.animate ? 'late' : '' }, f.marks);
+  const end = el('g', { class: o.animate ? 'late' : '', style: `animation-delay:${-(o.ago || 0)}ms` }, f.marks);
   el('circle', { class: 'halo', cx: ex, cy: ey, r: 6 }, end);
   el('circle', { class: 'dot', cx: ex, cy: ey, r: 6 }, end);
   const right = ex > box.clientWidth - 100;
@@ -109,7 +116,8 @@ export function spans(box, o) {
   const f = frame(box, { ...o, min: has.length ? Math.min(...has.map(s => s.from)) : 360, max: has.length ? Math.max(...has.map(s => s.to)) : 1080 });
   o.slots.forEach((s, i) => {
     if (s.from == null) return;
+    const p = o.prev?.[i], g = growing(f.marks, f.y(s.from), ratio(p ? p.to - p.from : 0, s.to - s.from), i, o.slots.length, o.ago);
     const top = f.y(s.to), h = Math.max(2, f.y(s.from) - top);
-    el('rect', { class: 'work', x: f.x(i) - f.thick / 2, y: top, width: f.thick, height: h, rx: Math.min(4, f.thick / 2, h / 2) }, f.marks);
+    el('rect', { class: 'work', x: f.x(i) - f.thick / 2, y: top, width: f.thick, height: h, rx: Math.min(4, f.thick / 2, h / 2) }, g);
   });
 }
