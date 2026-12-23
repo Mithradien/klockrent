@@ -33,7 +33,8 @@ export function cleanDay(d) {
   if (d.c != null) { if (d.c !== 'plus' && d.c !== 'nej') return null; out.c = d.c; }
   if (d.bq) out.bq = true;
   if (d.l != null) { if (!Object.hasOwn(LEAVE, d.l)) return null; out.l = d.l; }
-  return out.s == null && out.i == null && !out.l ? null : out;
+  if (d.h != null) { if (!['hel', 'halv', 'vanlig'].includes(d.h)) return null; out.h = d.h; }
+  return out.s == null && out.i == null && !out.l && !out.h ? null : out;
 }
 export function cleanTemplates(t) {
   return Array.isArray(t) && t.length <= 50 && t.every(x => Array.isArray(x) && x.length === 3 && x.every(minute)) ? t : null;
@@ -113,7 +114,7 @@ export function createApp({ password, dataDir, defaultBreak = 60 }) {
     if (!authed(req)) return send(res, 401, { error: 'login required' });
     if (path === '/api/logout' && m === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
     if (path === '/api/data' && m === 'GET')
-      return send(res, 200, { days: Object.fromEntries(allDays.all().map(x => [x.date, JSON.parse(x.data)])), tpl: JSON.parse(getMeta.get('templates').value), rast: defaultBreak }, { 'Set-Cookie': login(req) });
+      return send(res, 200, { days: Object.fromEntries(allDays.all().map(x => [x.date, JSON.parse(x.data)])), tpl: JSON.parse(getMeta.get('templates').value), rast: defaultBreak, aftnar: getMeta.get('eves')?.value || '' }, { 'Set-Cookie': login(req) });
     if (path === '/api/events' && m === 'GET') {
       if (listeners.size >= 50) return send(res, 503, { error: 'too many listeners' });
       // X-Accel-Buffering gör att nginx skickar vidare direkt
@@ -122,6 +123,13 @@ export function createApp({ password, dataDir, defaultBreak = 60 }) {
       listeners.add(res);
       res.on('close', () => listeners.delete(res));
       return;
+    }
+    if (path === '/api/settings' && m === 'PUT') {
+      const x = await readJson(req);
+      if (!['', 'halv', 'hel'].includes(x?.aftnar)) return send(res, 400, { error: 'invalid settings' });
+      setMeta.run('eves', x.aftnar);
+      changed();
+      return send(res, 200, { ok: true });
     }
     if (path === '/api/templates' && m === 'PUT') {
       const t = cleanTemplates(await readJson(req));

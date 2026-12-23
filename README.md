@@ -11,6 +11,7 @@
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
 - Lägg in ledighet för en dag eller en period: betald ledighet, semester, sjuk/VAB eller obetald ledighet.
+- Svenska helgdagar markeras automatiskt och ger ingen minustid. Du väljer om julafton, nyårsafton och midsommarafton är vanliga dagar, halvdagar eller lediga.
 - Se schemalagd tid, godkänd arbetstid, ledighet, saldo och kvarvarande övertid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
 - På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
 - Enkel vy för den som ser dåligt: svartvitt med stor text och stora knappar, där du kan tala in dagens arbetstid.
@@ -75,6 +76,8 @@ docker compose start
 | Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
 | Du kommer sent eller går tidigare | Mellanskillnaden blir minustid och kvittas mot plustiden i saldot |
 | Dagen har ledighet | Ledigheten fyller ut det som saknas mot schemat, hela eller delar av dagen. Den ger aldrig minustid |
+| Dagen är en röd dag | Schemat räknas som uppfyllt, så dagen ger ingen minustid och all stämplad tid inom schemat blir plustid. Tid efter sluttiden väljer du som vanligt. Du kan ändra en enskild dag till vanlig arbetsdag eller halvdag |
+| Dagen är en halvdag | Halva schemat räknas som ledigt. Arbete utöver den andra halvan blir plustid |
 | Saldo | Plustid minus minustid. Det som är kvar över noll är kvarvarande övertid |
 | Schemalagd dag utan stämpling | Visas som "inte stämplat än" och påverkar inte saldot |
 | Rasten är inte ifylld | Dagens inlagda rast dras av och dagen markeras |
@@ -82,7 +85,7 @@ docker compose start
 
 ## Utveckla
 
-Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js) och tolkningen av talade tider i [public/tal.js](public/tal.js).
+Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js) och helgdagarna, och tolkningen av talade tider i [public/tal.js](public/tal.js).
 
 En push kör bara testerna. Docker-imagen byggs när du skapar en versionstagg, till exempel `git tag v1.2.0 && git push origin v1.2.0`, eller startar "Testa och bygg" manuellt under Actions.
 

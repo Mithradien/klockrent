@@ -91,3 +91,14 @@ test('nytt schema skriver inte över andra dagars', async t => {
   assert.deepEqual(x.days, { '2026-01-05': old, '2026-01-12': { s: 600, e: 1140, b: 30 } });
   await a.stop();
 });
+test('inställningen för aftnar sparas', async t => {
+  const a = await start(t), c = await a.login(), get = async () => (await (await a.call('GET', '/api/data', undefined, c)).json()).aftnar;
+  assert.equal(await get(), '');
+  assert.equal((await a.call('PUT', '/api/settings', { aftnar: 'halv' })).status, 401);
+  assert.equal((await a.call('PUT', '/api/settings', { aftnar: 'annat' }, c)).status, 400);
+  assert.equal((await a.call('PUT', '/api/settings', { aftnar: 'halv' }, c)).status, 200);
+  assert.equal(await get(), 'halv');
+  assert.deepEqual(cleanDay({ h: 'vanlig' }), { h: 'vanlig' });
+  assert.equal(cleanDay({ s: 420, h: 'annat' }), null);
+  await a.stop();
+});
