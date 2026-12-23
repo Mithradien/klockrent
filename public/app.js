@@ -1,11 +1,13 @@
 import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open} from './calc.js';
+import {stacked,line,spans} from './charts.js';
 const $=s=>document.querySelector(s),D=['Sön','Mån','Tis','Ons','Tor','Fre','Lör'];
 const k=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
 const add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return k(d)},today=()=>k(new Date());
 const monday=s=>add(s,-((dt(s).getDay()+6)%7)),cap=s=>s[0].toUpperCase()+s.slice(1);
 const long=s=>cap(dt(s).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long'}));
 const weekNo=s=>{const d=dt(add(monday(s),3)),j=new Date(d.getFullYear(),0,4);return 1+Math.round((d-dt(add(monday(k(j)),3)))/6048e5)};
-let tab='idag',wk,mo,db,form=null,last='',undo=null,tid;
+const wide=matchMedia('(min-width:1000px)');
+let tab=wide.matches?'oversikt':'idag',per='month',ref=today(),wk,mo,db,form=null,last='',undo=null,tid;
 const now=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 
 // Lagring: allt ritas direkt, köas i telefonen och skickas till servern. Kön överlever dålig täckning och omstart.
@@ -23,11 +25,19 @@ async function flush(){if(busy)return;busy=true;try{
   if(res.status===400)toast('Servern kunde inte spara '+(q==='tpl'?'schemat':long(q).toLowerCase())+'.');else if(!res.ok)throw 0;
   if(JSON.stringify(queue[q])===sent)delete queue[q];store.set('queue',queue)}
  status(false)}catch{status(true)}finally{busy=false}}
-async function load(){await flush();let res;try{res=await api('GET','data')}catch{return}
+let loading=false,again=false;
+async function load(){if(loading){again=true;return}loading=true;try{await fetchData()}finally{loading=false}if(again){again=false;load()}}
+async function fetchData(){await flush();let res;try{res=await api('GET','data')}catch{return}
  if(res.status===401)return login();if(!res.ok)return;const x=await res.json();
  for(const[q,v]of Object.entries(queue))if(q==='tpl')x.tpl=v;else if(v===null)delete x.days[q];else x.days[q]=v;
+ listen();if(db&&!$('nav').hidden&&JSON.stringify(db)===JSON.stringify(x))return;
  db=x;store.set('data',db);if($('nav').hidden||!form)render()}
-function login(msg){db=null;if($('#dlg').open)close();$('nav').hidden=true;
+// Servern säger till när något ändrats på en annan enhet
+let events=null;
+function listen(){if(events&&events.readyState!==2||document.hidden)return;events=new EventSource('api/events');events.onopen=live;events.onerror=live;events.onmessage=()=>load()}
+function hush(){events?.close();events=null}
+const live=()=>{const n=$('#live');if(n){const on=events?.readyState===1;n.textContent=on?'Uppdateras direkt':'Ingen kontakt med servern';n.className=on?'soft on':'soft'}};
+function login(msg){db=null;hush();$('#app').className='';$('#tip').hidden=true;if($('#dlg').open)close();$('nav').hidden=true;
  $('#app').innerHTML=`<form id="login"><img src="icon.svg" alt=""><h1>Klockrent</h1><p class="soft">Stämpla in, stämpla ut.</p><input type="text" name="username" value="klockrent" autocomplete="username" hidden><label for="pw">Lösenord<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">Logga in</button><p id="lm" class="hotx" role="alert"></p></form>`}
 async function doLogin(){let res;const m=$('#lm');m.textContent='';try{res=await api('POST','login',{password:$('#pw').value})}catch{m.textContent='Ingen kontakt med servern.';return}
  if(res.ok)return load();m.textContent=res.status===429?'För många försök. Vänta 15 minuter.':res.status===401?'Fel lösenord.':'Något gick fel på servern.'}
@@ -76,7 +86,46 @@ function vRapport(){mo=mo||today().slice(0,7);const qs=moDays(),n=qs.filter(q=>c
  return`<header class="row"><h1>${cap(dt(mo+'-01').toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h1><div class="chips"><button data-a="mo" data-v="-1" aria-label="Föregående månad">‹</button><button data-a="mo" data-v="1" aria-label="Nästa månad">›</button></div></header>${sums(totals(qs))}
  ${n?`<p class="hotx">${n} ${n>1?'dagar':'dag'} saknar rast eller val av plustid.</p>`:''}
  ${qs.length?`<div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num">${hm(d.i)}–${hm(d.o)}${r.minus?`<br><small class="soft">${dur(r.minus)} minus</small>`:''}</span><span class="r num">${dur(r.tot)}${r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div><button class="main" data-a="file">Ladda ner till Excel</button><button data-a="copy">Kopiera rapporten</button>`:'<p class="soft">Inga färdiga dagar den här månaden.</p>'}<button class="link" data-a="logout">Logga ut</button>`}
-function render(){if(!db)return;$('nav').hidden=false;$('#app').innerHTML={idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
+const running=q=>open(day(q))&&q===cur(),res=q=>calc(day(q),running(q)?now():null);
+const planned=q=>{const d=day(q),r=calc(d);return d.s!=null&&d.e!=null?Math.max(0,r.e-r.s-(d.b||0)):0};
+const mname=(s,o)=>dt(s).toLocaleDateString('sv-SE',o).replace('.','');
+function period(){const y=ref.slice(0,4),m=ref.slice(0,7);
+ if(per==='week'){const a=monday(ref);return{title:'Vecka '+weekNo(ref)+', '+dt(add(a,3)).getFullYear(),days:[...Array(7)].map((_,i)=>add(a,i))}}
+ if(per==='month')return{title:cap(mname(m+'-01',{month:'long',year:'numeric'})),days:[...Array(new Date(+y,+m.slice(5),0).getDate())].map((_,i)=>m+'-'+pad(i+1))};
+ return{title:y,days:[...Array(366)].map((_,i)=>add(y+'-01-01',i)).filter(q=>q.startsWith(y))}}
+// En stapel per dag, eller per månad när hela året visas
+function slots(days){const t=today();let sum=0;const groups=per==='year'?[...Array(12)].map((_,i)=>days.filter(q=>+q.slice(5,7)===i+1)):days.map(q=>[q]);
+ return groups.map(g=>{const a={work:0,plus:0,minus:0,n:0},f=[];for(const q of g){const r=res(q);if(r.i==null||!(r.done||running(q)))continue;a.work+=r.work;a.plus+=r.plus;a.minus+=r.minus;a.n++;f.push([r.i,r.o])}
+  sum+=a.plus;const avg=j=>f.length?Math.round(f.reduce((n,x)=>n+x[j],0)/f.length):null,q=g[0],x=dt(q);
+  return{...a,from:avg(0),to:avg(1),value:q>t?null:sum,now:g.includes(t),
+   label:per==='year'?cap(mname(q,{month:'short'})).slice(0,3):per==='week'?D[x.getDay()]+' '+x.getDate():String(x.getDate()),title:per==='year'?cap(mname(q,{month:'long'})):long(q)}})}
+const sumOf=qs=>qs.reduce((a,q)=>{const r=res(q);if(r.done||running(q)){a.t+=r.tot;a.p+=r.plus;a.m+=r.minus}return a},{t:0,p:0,m:0});
+function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=monday(t),week=[...Array(7)].map((_,i)=>add(a,i)),y=Object.keys(db.days).filter(x=>x.startsWith(t.slice(0,4))),m=y.filter(x=>x.startsWith(t.slice(0,7)));
+ const w=sumOf(week),plan=week.reduce((n,x)=>n+planned(x),0),mt=sumOf(m),yt=sumOf(y),p=period(),sl=slots(p.days),any=sl.some(s=>s.n);
+ const todo=Object.keys(db.days).filter(x=>db.days[x].bq||calc(day(x)).ask||(open(day(x))&&x<t&&x!==q)).sort();
+ const state=onBreak(d)?'På rast':on?'Instämplad':d.o!=null?'Klart för dagen':'Inte instämplad',left=on&&r.e!=null?r.e-r.o:null;
+ const tile=(l,v,sub,c)=>`<section class="card tile"><p class="soft">${l}</p><p class="num v">${v}</p><p class="soft"><small>${sub}</small></p></section>`;
+ const stamp=d.o!=null?'':on?`<button data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'}</button><button class="main" data-a="stamp">Stämpla ut</button>`:'<button class="main" data-a="stamp">Stämpla in</button>';
+ return`<header class="row"><h1>${long(t)}</h1><p id="live" class="soft"></p></header>
+ <div class="top"><section class="card now ${on&&!onBreak(d)?'going':''}"><div class="row"><h2>${state}</h2><div class="chips">${stamp}<button data-a="day" data-v="${q}">${d.s==null&&d.i==null?'Lägg in tid':'Ändra'}</button></div></div>
+ <p class="num clock" id="clock">${clock()}</p>${bar(d,on?now():null)}
+ <p class="soft">${d.i==null?(d.s==null?'Ingen tid inlagd i dag.':'Arbetstid '+span(d)+'.'):on?`Sedan ${hm(d.i)}. ${left==null?'':left>0?`Slutar ${hm(d.e)}, ${dur(left)} kvar.`:`${dur(r.after)} efter sluttid ${hm(d.e)}.`}`:`${hm(d.i)}–${hm(d.o)}, rast ${dur(r.br)}${r.plus?', plustid '+dur(r.plus):''}.`}</p></section>
+ <div class="tiles">${tile('Den här veckan',dur(w.t),plan?`av ${dur(plan)} inlagda`:'Inga tider inlagda')}${tile('Den här månaden',dur(mt.t),mt.m?dur(mt.m)+' minustid':'Ingen minustid')}${tile('Plustid i månaden',dur(mt.p),'Räknas in i tiden')}${tile('Plustid i år',dur(yt.p),yt.m?dur(yt.m)+' minustid':'Ingen minustid')}</div></div>
+ ${todo.length?`<section class="card todo"><h2>Att fylla i</h2><div class="chips">${todo.slice(-8).map(x=>`<button data-a="${open(day(x))?'day':'ask'}" data-v="${x}">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}: ${open(day(x))?'sluttid':[db.days[x].bq?'rast':'',calc(day(x)).ask?'plustid':''].filter(Boolean).join(' och ')}</button>`).join('')}</div></section>`:''}
+ <div class="row filter"><h2>${p.title}</h2><div class="chips">${[['week','Vecka'],['month','Månad'],['year','År']].map(([v,l])=>`<button data-a="per" data-v="${v}" aria-pressed="${per===v}">${l}</button>`).join('')}<button data-a="ref" data-v="-1" aria-label="Föregående period">‹</button><button data-a="ref" data-v="0">Nu</button><button data-a="ref" data-v="1" aria-label="Nästa period">›</button></div></div>
+ ${any?`<section class="card"><div class="row"><h3>Räknad tid per ${per==='year'?'månad':'dag'}</h3><div class="legend"><span class="key work">Arbetstid</span><span class="key plus">Plustid</span></div></div><div id="c1" class="chart"></div></section>
+ <div class="two"><section class="card"><h3>Plustid, summerad</h3><div id="c2" class="chart"></div></section><section class="card"><h3>${per==='year'?'In och ut, snitt per månad':'In och ut per dag'}</h3><div id="c3" class="chart"></div></section></div>
+ <details class="card"><summary>Visa siffrorna som tabell</summary><div class="scroll"><table><thead><tr><th>${per==='year'?'Månad':'Dag'}</th><th>In</th><th>Ut</th><th>Arbetstid</th><th>Plustid</th><th>Minustid</th></tr></thead><tbody>${sl.filter(s=>s.n).map(s=>`<tr><td>${s.title}</td><td>${hm(s.from)}</td><td>${hm(s.to)}</td><td>${dur(s.work)}</td><td>${dur(s.plus)}</td><td>${dur(s.minus)}</td></tr>`).join('')}</tbody></table></div></details>`:'<section class="card"><p class="soft">Inga stämplade tider i perioden. Graferna fylls på när du stämplar.</p></section>'}
+ <section><h2 style="margin-bottom:14px">Kommande sju dagar</h2><div class="next">${[...Array(7)].map((_,i)=>add(t,i+1)).map(x=>`<button data-a="day" data-v="${x}"><span class="soft">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}</span><b class="num ${day(x).s==null?'soft':''}">${span(day(x))}</b></button>`).join('')}</div></section>`}
+// Sekunderna går bara när tiden räknas
+function clock(){const q=cur(),d=day(q),r=res(q),n=now(),go=running(q)&&!onBreak(d)&&calc(d,n+1).work>r.work;
+ return Math.floor(r.tot/60)+':'+pad(r.tot%60)+(running(q)?`<small>:${pad(go?new Date().getSeconds():0)}</small>`:'')}
+function draw(){if(!$('#c1'))return;const sl=slots(period().days),h=v=>v%60?dur(v):v/60+' h',yr=per==='year';
+ stacked($('#c1'),{slots:sl,fmt:h,label:'Stapeldiagram över räknad tid. Siffrorna finns i tabellen nedanför.',height:260,tip:s=>s.n?[['Arbetstid',dur(s.work),'work'],['Plustid',dur(s.plus),'plus'],['Totalt',dur(s.work+s.plus)]]:[['Ingen tid','']]});
+ line($('#c2'),{slots:sl,fmt:h,end:dur,label:'Linjediagram över summerad plustid.',tip:s=>s.value==null?[['Inte än','']]:[['Plustid hittills',dur(s.value),'plus'],[yr?'Under månaden':'Den här dagen',dur(s.plus)]]});
+ spans($('#c3'),{slots:sl,fmt:hm,label:'Diagram över in- och utstämpling.',tip:s=>s.n?[[yr?'In, snitt':'In',hm(s.from)],[yr?'Ut, snitt':'Ut',hm(s.to)]]:[['Ingen tid','']]})}
+function render(){if(!db)return;$('nav').hidden=false;const dt0=$('#app details')?.open;$('#tip').hidden=true;$('#app').className=tab==='oversikt'?'wide':'';$('#app').innerHTML={oversikt:vOversikt,idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
+ if(tab==='oversikt'){if(dt0&&$('#app details'))$('#app details').open=true;draw();live()}
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));
  last=today()+hm(now())}
 
@@ -117,6 +166,7 @@ function readEnd(){const d={...day(form.q),c:form.c};let err='';delete d.bq;if($
 const close=()=>{form=null;$('#dlg').close()};
 const A={
  tab(v){tab=v;wk=mo=null;render();scrollTo(0,0)},
+ per(v){per=v;render()},ref(v){if(v==='0')ref=today();else if(per==='week')ref=add(ref,7*v);else{const d=dt(ref.slice(0,7)+'-01');d.setMonth(d.getMonth()+(per==='year'?12:1)*v);ref=k(d)}render()},
  wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
  day:sheetDay,week:sheetWeek,ask,close,
  undo(){if(undo){const old=db;db=JSON.parse(undo);undo=null;save(old);render();$('#toast').hidden=true}},
@@ -152,7 +202,11 @@ $('#dlg').addEventListener('submit',e=>{e.preventDefault();if(form.t==='end'){co
   const b=form.b;close();change('Veckan är sparad.',()=>v.forEach(([s,x],i)=>{const q=add(wk,i),d={...day(q),s,e:x};d.b=b[i]??d.b??db.rast;put(q,d)}))}});
 $('#app').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login')doLogin()});
 setInterval(()=>{if(db&&last!==today()+hm(now()))render();if(waiting()&&db)flush()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db&&!form)load()});
+setInterval(()=>{if(db&&$('#clock'))$('#clock').innerHTML=clock()},1000);
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,100)});
+// Smalnar fönstret av byts översikten mot Idag, och tillbaka när det blir brett igen
+let moved=false;wide.addEventListener('change',()=>{if(!wide.matches&&tab==='oversikt'){tab='idag';moved=true}else if(wide.matches&&moved){moved=false;if(tab==='idag')tab='oversikt'}else return;if(db)render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();else if(db)load()});
 addEventListener('online',()=>db&&flush());
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 db=store.get('data',null);render();load().then(()=>{if(!db&&$('nav').hidden&&!$('#login'))$('#app').innerHTML='<h1>Klockrent</h1><p>Ingen kontakt med servern. Kontrollera nätet och ladda om sidan.</p>'});

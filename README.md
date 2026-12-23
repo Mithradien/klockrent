@@ -11,6 +11,7 @@
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
 - Se räknad tid, plustid och minustid per vecka och månad. Ladda ner månaden till Excel.
+- På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
 - Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
 
 ## Installera
@@ -34,6 +35,16 @@ Vill du bygga själv: `docker compose -f docker-compose.yml -f docker-compose.bu
 ### Använda den utanför hemmet
 
 Lägg den bakom en omvänd proxy med https, till exempel Caddy, Traefik eller Nginx Proxy Manager, eller använd VPN. Över vanlig http skickas lösenordet i klartext, och stödet för att starta appen utan täckning fungerar inte. Proxyn ska skicka `X-Forwarded-Proto` och Klockrent behöver en egen adress, som `klockrent.example.com`, inte en undermapp.
+
+Exempel för nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
 
 ### Säkerhetskopiera
 
@@ -62,7 +73,7 @@ Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling np
 
 ## In English
 
-Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime.
+Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime. On a computer you also get a live dashboard with charts.
 
 Paste [docker-compose.yml](docker-compose.yml) as a stack, set `KLOCKRENT_PASSWORD` (at least 8 characters), and open port 8080. `KLOCKRENT_RAST` is the default break in minutes. Data is kept in the `klockrent-data` volume. Put it behind an HTTPS reverse proxy if you use it outside your home network.
 

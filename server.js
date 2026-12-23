@@ -69,6 +69,12 @@ export function createApp({ password, dataDir, defaultBreak = 60 }) {
   }
   files.set('/', files.get('/index.html'));
 
+  // Öppna sidor som får veta när något ändras
+  const listeners = new Set();
+  const changed = () => { for (const res of listeners) res.write('data: changed\n\n'); };
+  const beat = setInterval(() => { for (const res of listeners) res.write(': ping\n\n'); }, 25000);
+  beat.unref();
+
   const fails = new Map();
   const failed = ip => { const f = fails.get(ip); if (f && f.until < Date.now()) { fails.delete(ip); return 0; } return f?.n || 0; };
   const addFail = ip => {
@@ -106,19 +112,30 @@ export function createApp({ password, dataDir, defaultBreak = 60 }) {
     if (path === '/api/logout' && m === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
     if (path === '/api/data' && m === 'GET')
       return send(res, 200, { days: Object.fromEntries(allDays.all().map(x => [x.date, JSON.parse(x.data)])), tpl: JSON.parse(getMeta.get('templates').value), rast: defaultBreak }, { 'Set-Cookie': login(req) });
+    if (path === '/api/events' && m === 'GET') {
+      if (listeners.size >= 50) return send(res, 503, { error: 'too many listeners' });
+      // X-Accel-Buffering gör att nginx skickar vidare direkt
+      res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no' });
+      res.write('retry: 3000\n\n');
+      listeners.add(res);
+      res.on('close', () => listeners.delete(res));
+      return;
+    }
     if (path === '/api/templates' && m === 'PUT') {
       const t = cleanTemplates(await readJson(req));
       if (!t) return send(res, 400, { error: 'invalid templates' });
       setMeta.run('templates', JSON.stringify(t));
+      changed();
       return send(res, 200, { ok: true });
     }
     const date = /^\/api\/days\/([\d-]+)$/.exec(path)?.[1];
     if (date && validDate(date)) {
-      if (m === 'DELETE') { delDay.run(date); return send(res, 200, { ok: true }); }
+      if (m === 'DELETE') { delDay.run(date); changed(); return send(res, 200, { ok: true }); }
       if (m === 'PUT') {
         const d = cleanDay(await readJson(req));
         if (!d) return send(res, 400, { error: 'invalid day' });
         setDay.run(date, JSON.stringify(d));
+        changed();
         return send(res, 200, { ok: true });
       }
     }
@@ -129,7 +146,7 @@ export function createApp({ password, dataDir, defaultBreak = 60 }) {
     if (typeof e !== 'number') console.error(e);
     if (!res.headersSent) send(res, typeof e === 'number' ? e : 500, { error: 'request failed' }, { Connection: 'close' });
   }));
-  server.on('close', () => db.close());
+  server.on('close', () => { clearInterval(beat); db.close(); });
   return server;
 }
 

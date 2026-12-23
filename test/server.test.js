@@ -67,3 +67,14 @@ test('cleanDay och validDate', () => {
   assert.equal(cleanDay({ s: 1440 }), null);
   assert.equal(validDate('2026-13-01'), false);
 });
+test('andra enheter får veta när något ändras', async t => {
+  const a = await start(t), c = await a.login();
+  assert.equal((await a.call('GET', '/api/events')).status, 401);
+  const ev = await a.call('GET', '/api/events', undefined, c), rd = ev.body.getReader();
+  assert.equal(ev.headers.get('x-accel-buffering'), 'no');
+  await rd.read();
+  await a.call('PUT', '/api/days/2026-01-02', { s: 420 }, c);
+  assert.match(new TextDecoder().decode((await rd.read()).value), /data: changed/);
+  await rd.cancel();
+  await a.stop();
+});
