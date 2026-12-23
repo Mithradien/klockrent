@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calc, parse, planned, shift, historyDates, exportTable } from '../public/calc.js';
+import { calc, parse, planned, shift, historyDates, exportTable, readShift, applyShift } from '../public/calc.js';
 
 const day = { s: 420, e: 960, b: 60 };
 const pick = (d, now) => { const { early, work, after, plus, minus, tot } = calc(d, now); return { early, work, after, plus, minus, tot }; };
@@ -45,3 +45,19 @@ test('exporten visar varje dags eget schema', () => assert.deepEqual(exportTable
   '2026-05-13;;;;;08:00;12:00;0;240;0;0',
   '2026-05-14;07:00–16:00;07:00;16:00;480;07:00;;;;;',
 ]));
+test('veckoplanerarens rader', () => {
+  const row = (s, e, b = '', off = false) => readShift({ s, e, b, off }, 60);
+  assert.deepEqual(row('0700', '16:00', '45'), { s: 420, e: 960, b: 45 });
+  assert.deepEqual(row('7', ''), { s: 420, e: null, b: 60 });
+  assert.deepEqual(row('22', '6', '0'), { s: 1320, e: 360, b: 0 });
+  assert.deepEqual(row('', ''), { s: null, e: null, b: null });
+  assert.deepEqual(row('0700', '1600', '45', true), { s: null, e: null, b: null });
+  for (const x of [row('', '1600'), row('0790', '1600'), row('7', '16', 'x'), row('7', '8', '60')]) assert.ok(x.err);
+});
+test('nytt schema eller ledig dag rör inte stämplingarna', () => {
+  const d = { s: 420, e: 960, b: 60, i: 418, o: 985, r: [[720, 750]], c: 'plus' };
+  assert.deepEqual(applyShift(d, { s: 480, e: 1020, b: 30 }), { ...d, s: 480, e: 1020, b: 30 });
+  assert.deepEqual(applyShift(d, { s: null }), { b: 60, i: 418, o: 985, r: [[720, 750]], c: 'plus' });
+  assert.deepEqual(applyShift({ s: 420, e: 960, b: 60 }, { s: null }), {});
+  assert.equal(d.s, 420);
+});

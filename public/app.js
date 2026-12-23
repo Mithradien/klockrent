@@ -1,4 +1,4 @@
-import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open,shift,planned as plan,historyDates,exportTable} from './calc.js';
+import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open,shift,planned as plan,historyDates,exportTable,readShift,applyShift} from './calc.js';
 import {stacked,line,spans} from './charts.js';
 const $=s=>document.querySelector(s),D=['Sön','Mån','Tis','Ons','Tor','Fre','Lör'];
 const k=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
@@ -78,7 +78,7 @@ const totals=qs=>qs.reduce((a,q)=>{const r=calc(day(q));if(r.done){a.t+=r.tot;a.
 const sums=(x,qs)=>`<section class="sum"><div><span class="soft">Räknad tid</span><b class="num">${dur(x.t)}</b></div><div><span class="soft">Plustid</span><b class="num hotx">${dur(x.p)}</b></div><div><span class="soft">Minustid</span><b class="num">${dur(x.m)}</b></div></section><p class="soft">Schemalagt: ${dur(qs.reduce((n,q)=>n+plan(day(q)),0))} efter rast.</p>`;
 function vVecka(){wk=wk||monday(today());const qs=[...Array(7)].map((_,i)=>add(wk,i));
  return`<header class="row"><h1>Vecka ${weekNo(wk)}</h1><div class="chips"><button data-a="wk" data-v="-7" aria-label="Föregående vecka">‹</button><button data-a="wk" data-v="7" aria-label="Nästa vecka">›</button></div></header>
- <button class="main" data-a="week">Lägg in tider för veckan</button>${sums(totals(qs),qs)}
+ <button class="main" data-a="week">Planera schemat</button>${sums(totals(qs),qs)}
  <div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}" class="${q===today()?'t':''}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num ${d.s==null?'soft':''}">${span(d)}${d.i!=null?`<br><small class="soft">Stämplat ${hm(d.i)}–${hm(d.o)}</small>`:''}</span><span class="r num">${r.done?dur(r.tot):onBreak(d)?'På rast':open(d)?'Pågår':''}${d.bq?'<br><small class="hotx">Fyll i rast</small>':r.ask?'<br><small class="hotx">Välj plustid</small>':r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div>
  <section class="card"><h2>Mina scheman</h2><p class="soft">Snabbval när du lägger in en dag. Du sparar nya från dagens formulär.</p><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="rmtpl" data-v="${i}" aria-label="Ta bort ${hm(t[0])} till ${hm(t[1])}">${hm(t[0])}–${hm(t[1])} &nbsp;×</button>`).join('')||'<span class="soft">Inga sparade.</span>'}</div></section>`}
 const moDays=()=>historyDates(db.days,mo,today());
@@ -116,7 +116,7 @@ function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=mond
  ${any?`<section class="card"><div class="row"><h3>Räknad tid per ${per==='year'?'månad':'dag'}</h3><div class="legend"><span class="key work">Arbetstid</span><span class="key plus">Plustid</span><span class="key plan">Schemalagt</span></div></div><div id="c1" class="chart"></div></section>
  <div class="two"><section class="card"><h3>Plustid, summerad</h3><div id="c2" class="chart"></div></section><section class="card"><div class="row"><h3>${per==='year'?'In och ut, snitt per månad':'In och ut per dag'}</h3><div class="legend"><span class="key work">Stämplat</span><span class="key plan">Schemalagt</span></div></div><div id="c3" class="chart"></div></section></div>
  <details class="card"><summary>Visa siffrorna som tabell</summary><div class="scroll"><table><thead><tr><th>${per==='year'?'Månad':'Dag'}</th>${per==='year'?'':'<th>Schema</th>'}<th>Schemalagd tid</th><th>In</th><th>Ut</th><th>Arbetstid</th><th>Plustid</th><th>Minustid</th></tr></thead><tbody>${sl.filter(s=>s.n||s.plan||s.shift).map(s=>`<tr><td>${s.title}</td>${per==='year'?'':`<td>${s.shift}</td>`}<td>${s.plan?dur(s.plan):''}</td><td>${hm(s.from)}</td><td>${hm(s.to)}</td>${s.n?`<td>${dur(s.work)}</td><td>${dur(s.plus)}</td><td>${dur(s.minus)}</td>`:'<td></td><td></td><td></td>'}</tr>`).join('')}</tbody></table></div></details>`:'<section class="card"><p class="soft">Inga tider i perioden. Graferna fylls på när du stämplar.</p></section>'}
- <section><h2 style="margin-bottom:14px">Kommande sju dagar</h2><div class="next">${[...Array(7)].map((_,i)=>add(t,i+1)).map(x=>`<button data-a="day" data-v="${x}"><span class="soft">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}</span><b class="num ${day(x).s==null?'soft':''}">${span(day(x))}</b></button>`).join('')}</div></section>`}
+ <section><div class="row" style="margin-bottom:14px"><h2>Kommande sju dagar</h2><button data-a="week">Planera schemat</button></div><div class="next">${[...Array(7)].map((_,i)=>add(t,i+1)).map(x=>`<button data-a="day" data-v="${x}"><span class="soft">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}</span><b class="num ${day(x).s==null?'soft':''}">${span(day(x))}</b></button>`).join('')}</div></section>`}
 // Sekunderna går bara när tiden räknas
 function clock(){const q=cur(),d=day(q),r=res(q),n=now(),go=running(q)&&!onBreak(d)&&calc(d,n+1).work>r.work;
  return Math.floor(r.tot/60)+':'+pad(r.tot%60)+(running(q)?`<small>:${pad(go?new Date().getSeconds():0)}</small>`:'')}
@@ -152,11 +152,39 @@ function pre(){if(form?.t==='end'){const{d,err}=readEnd(),r=err?{}:calc(d),p=$('
  if(form?.t!=='day')return;const{d,err}=read(),r=err?{}:calc(d),p=$('#pre');p.className=err?'hotx':'soft';
  $('#aft').innerHTML=r.done&&r.after?`<p style="margin-bottom:8px">${dur(r.after)} efter sluttid</p><div class="act"><button type="button" data-a="c" data-v="plus" aria-pressed="${form.c==='plus'}">Plustid</button><button type="button" data-a="c" data-v="nej" aria-pressed="${form.c==='nej'}">Räknas inte</button></div>`:'';
  p.textContent=err||(r.done?'Räknad tid: '+dur(r.tot):d.s!=null&&d.e!=null?'Passet är '+dur(Math.max(0,r.e-r.s-d.b))+' efter rast'+(cross(d)?' och slutar dagen efter.':'.'):'Du kan spara med bara starttid.')}
-function sheetWeek(){form={t:'week',b:{}};show(`<form><h2 id="dt">Tider för vecka ${weekNo(wk)}</h2>
- <div><p class="soft" style="margin-bottom:8px">Fyll tomma dagar måndag till fredag med</p><div class="chips">${chips()}<button type="button" data-a="prev">Samma som förra veckan</button></div></div>
- <div style="display:grid;gap:8px"><div class="wk soft" aria-hidden="true"><small>Dag</small><small>Starttid</small><small>Sluttid</small></div>
- ${[...Array(7)].map((_,i)=>{const q=add(wk,i),d=day(q),x=dt(q),n=D[x.getDay()];return`<div class="wk"><span><b>${n}</b> <small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><input id="s${i}" aria-label="${n} starttid" inputmode="numeric" autocomplete="off" maxlength="5" value="${hm(d.s)}"><input id="e${i}" aria-label="${n} sluttid" inputmode="numeric" autocomplete="off" maxlength="5" value="${hm(d.e)}"></div>`}).join('')}</div>
- <p id="pre" aria-live="polite" class="hotx"></p><div class="act"><button type="button" data-a="close">Avbryt</button><button class="main">Spara veckan</button></div></form>`)}
+// Veckoplaneraren. form.rows håller utkast per vecka tills man sparar, form.orig det som gällde när veckan öppnades.
+// Dagar utan pass visas som lediga om veckan är planerad. hard = markerad som ledig nu, så att snabbvalen inte fyller den.
+const weekRows=w=>{const ds=[...Array(7)].map((_,i)=>day(add(w,i))),any=ds.some(d=>d.s!=null);return ds.map(d=>({s:hm(d.s),e:hm(d.e),b:d.s==null?'':String(d.b??db.rast),off:any&&d.s==null,hard:false}))};
+const rowKey=x=>{const v=readShift(x,db.rast);return v.err?'fel':[v.s,v.e,v.b].join()};
+const changedDays=w=>form.rows[w].map((x,i)=>rowKey(x)===rowKey(form.orig[w][i])?-1:i).filter(i=>i>=0);
+const dirtyWeeks=()=>Object.keys(form.rows).filter(w=>changedDays(w).length).sort();
+const weekDates=w=>{const a=dt(w),b=dt(add(w,6)),m=x=>mname(k(x),{month:'short'});return a.getDate()+(a.getMonth()===b.getMonth()?'':' '+m(a))+'–'+b.getDate()+' '+m(b)+' '+dt(add(w,3)).getFullYear()};
+function sheetWeek(){form={t:'week',w:wk||monday(today()),rows:{},orig:{},sure:false};drawWeek()}
+function drawWeek(msg=''){const w=form.w;form.orig[w]??=weekRows(w);form.rows[w]??=structuredClone(form.orig[w]);
+ show(`<form class="plan"><div class="row"><button type="button" data-a="pw" data-v="-7" aria-label="Föregående vecka">‹</button><div style="text-align:center"><h2 id="dt">Vecka ${weekNo(w)}</h2><small class="soft">${weekDates(w)}</small></div><button type="button" data-a="pw" data-v="7" aria-label="Nästa vecka">›</button></div>
+ <div class="chips"><button type="button" data-a="prev">Kopiera från föregående vecka</button><button type="button" data-a="mon">Fyll mån–fre med måndagens tider</button></div>
+ ${db.tpl.length?`<div><p class="soft" style="margin-bottom:8px"><small>Fyll tomma dagar mån–fre med</small></p><div class="chips">${chips()}</div></div>`:''}
+ <div class="wrows"><div class="wk soft" aria-hidden="true"><small>Dag</small><small>Start</small><small>Slut</small><small>Rast</small><small>Ledig</small></div>
+ ${form.rows[w].map((x,i)=>{const q=add(w,i),n=D[dt(q).getDay()],f=(id,l,m)=>`<input id="${id}${i}" aria-label="${n} ${l}" inputmode="numeric" autocomplete="off" maxlength="${m}" value="${x[id]}">`;
+  return`<div class="wk ${q===today()?'t':''}"><span><b>${n}</b><br><small class="soft">${dt(q).getDate()}/${dt(q).getMonth()+1}</small></span>${f('s','starttid',5)}${f('e','sluttid',5)}${f('b','rast i minuter',4)}<label class="off"><input type="checkbox" id="l${i}" aria-label="${n} ledig dag"></label></div>`}).join('')}</div>
+ <div class="foot"><p id="pre" aria-live="polite"></p><div class="act"><button type="button" data-a="close">Avbryt</button><button class="main" id="wsave">Spara</button></div></div></form>`);paintWeek(msg)}
+// Skriver utkastet till fälten och räknar om summan. skip = fältet man skriver i.
+function paintWeek(msg='',skip){const rows=form.rows[form.w];let n=0,sum=0,err='';
+ rows.forEach((x,i)=>{for(const f of['s','e','b']){const el=$('#'+f+i);if(el!==skip)el.value=x[f]}$('#l'+i).checked=x.off;
+  const v=readShift(x,db.rast);for(const f of['s','e','b'])$('#'+f+i).toggleAttribute('aria-invalid',!!v.err&&!skip);
+  if(v.err)err||=D[(i+1)%7]+': '+v.err;else if(v.s!=null){n++;sum+=plan(v)}});
+ const p=$('#pre'),dw=dirtyWeeks();p.className=msg||(err&&!skip)?'hotx':'soft';p.textContent=msg||(err&&!skip?err:`${n} pass, ${dur(sum)} efter rast.`);
+ $('#wsave').textContent=dw.length>1?`Spara ${dw.length} veckor`:'Spara vecka '+weekNo(dw[0]||form.w);return err}
+function typeWeek(el){const i=+el.id.slice(1),x=form.rows[form.w][i];form.sure=false;
+ if(el.type==='checkbox'){Object.assign(x,el.checked?{s:'',e:'',b:'',off:true,hard:true}:{off:false,hard:false});paintWeek();if(!el.checked)$('#s'+i).focus();return}
+ x[el.id[0]]=el.value;x.off=x.hard=false;paintWeek('',el)}
+// Snabbvalen hoppar över dagar som redan är stämplade, så att historiken inte ändras av misstag
+const stamped=i=>day(add(form.w,i)).i!=null;
+function bulk(pick,none){let n=0,held=0;form.sure=false;form.rows[form.w].forEach((x,i)=>{const y=pick(x,i);if(!y)return;if(stamped(i)){held++;return}Object.assign(x,y);n++});
+ paintWeek(n?'':held?'Dagarna är redan stämplade. Ändra dem en och en.':none)}
+function saveWeeks(){const err=paintWeek();if(err)return;const list=dirtyWeeks().flatMap(w=>changedDays(w).map(i=>[add(w,i),readShift(form.rows[w][i],db.rast)])),n=dirtyWeeks().length;
+ if(tab==='vecka')wk=form.w;close();if(!list.length){render();return toast('Inget var ändrat.')}
+ change(n>1?n+' veckor är sparade.':'Veckan är sparad.',()=>list.forEach(([q,v])=>put(q,applyShift(day(q),v))))}
 function ask(q){const d=day(q),r=calc(d),st=d.r?.length;form={t:'end',q,c:d.c};show(`<form><div><h2 id="dt">${hm(d.i)}–${hm(d.o)}</h2><p class="soft" style="margin-top:4px">${long(q)}</p></div>
  ${st?`<p>Rast ${d.r.map(x=>hm(x[0])+'–'+hm(x[1])).join(', ')}</p>`:`<div style="display:grid;gap:12px"><h2>Hur lång rast hade du?</h2><div class="chips" id="bc">${[0,30,45,60].map(m=>`<button type="button" data-a="bm" data-v="${m}">${m?m+' min':'Ingen'}</button>`).join('')}</div>
  <div class="f">${fld('bm','Minuter',d.b??db.rast)}${fld('ra0','Eller från','','1200')}${fld('rb0','Till','','1230')}</div></div>`}
@@ -167,11 +195,13 @@ function readEnd(){const d={...day(form.q),c:form.c};let err='';delete d.bq;if($
   else if(a!=null){d.r=[[a,b]];const r=calc(d);if(r.rs[0][1]>r.o)err='Rasten ligger utanför den stämplade tiden.'}else{d.b=+m||0;const r=calc(d);if(d.b>r.o-r.i)err='Rasten är längre än passet.'}}
  return{d,err}}
 const close=()=>{form=null;$('#dlg').close()};
+// Osparade veckor kastas först när man bekräftat genom att avbryta igen
+const mayClose=()=>{if(form?.t!=='week'||form.sure||!dirtyWeeks().length)return true;form.sure=true;paintWeek('Du har osparade tider. Avbryt en gång till för att kasta dem.');return false};
 const A={
  tab(v){tab=v;drawn=null;wk=mo=null;render();scrollTo(0,0)},
  per(v){per=v;render()},ref(v){if(v==='0')ref=today();else if(per==='week')ref=add(ref,7*v);else{const d=dt(ref.slice(0,7)+'-01');d.setMonth(d.getMonth()+(per==='year'?12:1)*v);ref=k(d)}render()},
  wk(v){wk=add(wk,+v);render()},mo(v){const d=dt(mo+'-01');d.setMonth(d.getMonth()+ +v);mo=k(d).slice(0,7);render()},
- day:sheetDay,week:sheetWeek,ask,close,
+ day:sheetDay,week:sheetWeek,ask,close(){if(mayClose())close()},
  undo(){if(undo){const old=db;db=JSON.parse(undo);undo=null;save(old);render();$('#toast').hidden=true}},
  quick(v,b){const t=db.tpl[v],q=b.dataset.d;change(`${hm(t[0])}–${hm(t[1])} är inlagt.`,()=>put(q,{...day(q),s:t[0],e:t[1],b:t[2]}))},
  addr(){const n=document.querySelectorAll('#rs .f').length;$('#rs').insertAdjacentHTML('beforeend',brow([null,null],n));$('#ra'+n).focus()},
@@ -186,8 +216,10 @@ const A={
  bm(v){$('#bm').value=v;$('#ra0').value=$('#rb0').value='';pre()},
  c(v){form.c=v;pre()},
  tpl(v){const t=db.tpl[v];if(form.t==='day'){$('#s').value=hm(t[0]);$('#e').value=hm(t[1]);$('#b').value=t[2];pre()}
-  else for(let i=0;i<5;i++)if(!$('#s'+i).value&&!$('#e'+i).value){$('#s'+i).value=hm(t[0]);$('#e'+i).value=hm(t[1]);form.b[i]=t[2]}},
- prev(){for(let i=0;i<7;i++){const d=day(add(wk,i-7));if(d.s!=null&&!$('#s'+i).value){$('#s'+i).value=hm(d.s);$('#e'+i).value=hm(d.e);form.b[i]=d.b}}},
+  else bulk((x,i)=>i<5&&!x.hard&&!x.s.trim()&&!x.e.trim()&&{s:hm(t[0]),e:hm(t[1]),b:String(t[2]),off:false},'Det finns inga tomma dagar mån–fre.')},
+ pw(v){if(paintWeek())return;form.sure=false;form.w=add(form.w,+v);drawWeek();$(`[data-a=pw][data-v="${v}"]`).focus()},
+ prev(){const w=add(form.w,-7),src=form.rows[w]||weekRows(w);if(src.every(x=>!x.s.trim()))return paintWeek('Föregående vecka har inga pass.');bulk((x,i)=>({...src[i],off:!src[i].s.trim(),hard:false}))},
+ mon(){const m=form.rows[form.w][0],v=readShift(m,db.rast);if(v.err||v.s==null)return paintWeek(v.err?'Mån: '+v.err:'Fyll i måndagens tider först.');bulk((x,i)=>i>0&&i<5&&!x.hard&&{s:hm(v.s),e:hm(v.e),b:String(v.b),off:false},'Alla dagar är markerade som lediga.')},
  savetpl(){const{d,err}=read();if(err||d.s==null||d.e==null){$('#pre').className='hotx';$('#pre').textContent=err||'Fyll i start och slut först.';return}
   if(!db.tpl.some(t=>t[0]===d.s&&t[1]===d.e)){const old=structuredClone(db);db.tpl.push([d.s,d.e,d.b]);db.tpl.sort((a,b)=>a[0]-b[0]);save(old);render()}$('#pre').className='soft';$('#pre').textContent=`${hm(d.s)}–${hm(d.e)} finns bland dina scheman.`},
  rmtpl(v){change('Schemat är borttaget.',()=>db.tpl.splice(v,1))},off(v){close();change('Dagens tider är borttagna.',()=>delete db.days[v])},
@@ -196,13 +228,13 @@ const A={
  async logout(){await flush();if(waiting())return toast('Vänta med att logga ut. Allt är inte skickat till servern än.');try{await api('POST','logout',{})}catch{return toast('Ingen kontakt med servern.')}localStorage.removeItem('klockrent.data');login()}};
 const table=sep=>exportTable(db.days,mo,today(),sep);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v,b)});
-$('#dlg').addEventListener('input',e=>{if(form?.t==='end'){if(e.target.id==='bm')$('#ra0').value=$('#rb0').value='';else $('#bm').value=''}pre()});
+$('#dlg').addEventListener('cancel',e=>{if(!mayClose())e.preventDefault()});
+$('#dlg').addEventListener('input',e=>{if(form?.t==='week')return typeWeek(e.target);if(form?.t==='end'){if(e.target.id==='bm')$('#ra0').value=$('#rb0').value='';else $('#bm').value=''}pre()});
 $('#dlg').addEventListener('close',()=>form=null);
-$('#dlg').addEventListener('focusout',e=>{if(e.target.matches('input')&&!['b','bm'].includes(e.target.id)){const m=parse(e.target.value);if(m!=null&&!Number.isNaN(m))e.target.value=hm(m)}});
+$('#dlg').addEventListener('focusout',e=>{if(!form||!e.target.matches('input')||e.target.type==='checkbox')return;const m=e.target.id[0]==='b'?null:parse(e.target.value);if(m!=null&&!Number.isNaN(m))e.target.value=hm(m);if(form.t==='week'){form.rows[form.w][+e.target.id.slice(1)][e.target.id[0]]=e.target.value;if(!form.sure&&!e.relatedTarget?.closest('.wk'))paintWeek()}});
 $('#dlg').addEventListener('submit',e=>{e.preventDefault();if(form.t==='end'){const{d,err}=readEnd(),q=form.q;if(err)return pre();if(calc(d).after&&!d.c){$('#pre').className='hotx';$('#pre').textContent='Välj om tiden efter schemat är plustid.';return}close();return change('Sparat.',()=>put(q,d))}
  if(form.t==='day'){const{d,err}=read(),q=form.q;if(err)return pre();const r=calc(d);if(!r.after)delete d.c;close();change('Sparat.',()=>put(q,d))}
- else if(form.t==='week'){const v=[];for(let i=0;i<7;i++){const s=parse($('#s'+i).value),x=parse($('#e'+i).value);if(Number.isNaN(s)||Number.isNaN(x)||(x!=null&&s==null)){$('#pre').textContent=D[(i+1)%7]+': skriv tiden som 0700, med starttid först.';return}v.push([s,x])}
-  const b=form.b;close();change('Veckan är sparad.',()=>v.forEach(([s,x],i)=>{const q=add(wk,i),d={...day(q),s,e:x};d.b=b[i]??d.b??db.rast;put(q,d)}))}});
+ else if(form.t==='week')saveWeeks()});
 $('#app').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login')doLogin()});
 setInterval(()=>{if(db&&last!==today()+hm(now()))render();if(waiting()&&db)flush()},5000);
 setInterval(()=>{if(db&&$('#clock'))$('#clock').innerHTML=clock()},1000);

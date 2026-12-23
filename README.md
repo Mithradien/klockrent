@@ -6,7 +6,7 @@
 
 ## Vad den gör
 
-- Lägg in dagens, morgondagens eller hela veckans arbetstider, och ändra när schemat ändras.
+- Lägg in dagens och morgondagens arbetstider, eller planera vecka för vecka: kopiera föregående vecka, fyll mån–fre på en gång och markera lediga dagar.
 - Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.

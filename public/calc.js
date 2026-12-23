@@ -70,3 +70,21 @@ export function exportTable(days, month, today, sep) {
   });
   return [head, ...rows].map(x => x.join(sep)).join('\r\n');
 }
+
+// Veckoplaneraren. En rad är { s, e, b, off } med text från fälten. Tom rad eller off = ledig dag.
+export function readShift(row, defaultBreak) {
+  const s = row.off ? null : parse(row.s), e = row.off ? null : parse(row.e), t = row.b.trim();
+  if (Number.isNaN(s) || Number.isNaN(e)) return { err: 'skriv tiden som 0700 eller 07:00.' };
+  if (s == null) return e == null ? { s: null, e: null, b: null } : { err: 'fyll i starttid också.' };
+  if (!/^\d{0,4}$/.test(t) || +t >= 1440) return { err: 'rasten anges i minuter.' };
+  const b = t === '' ? defaultBreak : +t, len = e == null ? Infinity : e - s + (e <= s ? 1440 : 0);
+  return b >= len ? { err: 'rasten är längre än passet.' } : { s, e, b };
+}
+
+// Byter bara schemat på en dag. Stämplingar, raster och val av plustid ligger kvar.
+export function applyShift(day, { s, e, b }) {
+  const d = { ...day };
+  delete d.s; delete d.e;
+  if (s != null) { d.s = s; d.b = b; if (e != null) d.e = e; } else if (d.i == null) delete d.b;
+  return d;
+}
