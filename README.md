@@ -10,7 +10,7 @@
 - Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
-- Se räknad tid, plustid och minustid per vecka och månad. Ladda ner månaden till Excel.
+- Se räknad tid, plustid och minustid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
 - På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
 - Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
 

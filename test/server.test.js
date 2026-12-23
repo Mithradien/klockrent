@@ -78,3 +78,14 @@ test('andra enheter får veta när något ändras', async t => {
   await rd.cancel();
   await a.stop();
 });
+test('nytt schema skriver inte över andra dagars', async t => {
+  const a = await start(t), c = await a.login(), put = (p, b) => a.call('PUT', p, b, c);
+  const old = { s: 420, e: 960, b: 60, i: 418, o: 960 };
+  await put('/api/days/2026-01-05', old);
+  await put('/api/days/2026-01-12', { s: 540, e: 1080, b: 30 });
+  await put('/api/days/2026-01-12', { s: 600, e: 1140, b: 30 });
+  await put('/api/templates', [[300, 600, 0]]);
+  const x = await (await a.call('GET', '/api/data', undefined, c)).json();
+  assert.deepEqual(x.days, { '2026-01-05': old, '2026-01-12': { s: 600, e: 1140, b: 30 } });
+  await a.stop();
+});

@@ -54,3 +54,19 @@ export function calc(d, out) {
   r.tot = r.work + r.plus;
   return r;
 }
+
+// Schemat är dagens eget: det sparas på dagen och påverkas inte av andra dagar eller av sparade scheman.
+export const shift = d => d.s == null ? '' : hm(d.s) + (d.e == null ? '' : '–' + hm(d.e));
+export const planned = d => { if (d.s == null || d.e == null) return 0; const r = calc(d); return Math.max(0, r.e - r.s - (d.b || 0)); };
+
+// Dagar i historiken: allt som är klart, och passerade dagar som har schema eller instämpling.
+export const historyDates = (days, month, today) => Object.keys(days).filter(q => q.startsWith(month) && (calc(days[q]).done || q < today)).sort();
+
+export function exportTable(days, month, today, sep) {
+  const head = ['Datum', 'Schemalagt pass', 'Schema start', 'Schema slut', 'Schemalagd min', 'In', 'Ut', 'Rast min', 'Räknad min', 'Plustid min', 'Minustid min'];
+  const rows = historyDates(days, month, today).map(q => {
+    const d = days[q], r = calc(d);
+    return [q, shift(d), hm(d.s), hm(d.e), d.s != null && d.e != null ? planned(d) : '', hm(d.i), hm(d.o), ...(r.done ? [r.br, r.tot, r.plus, r.minus] : ['', '', '', ''])];
+  });
+  return [head, ...rows].map(x => x.join(sep)).join('\r\n');
+}

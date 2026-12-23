@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calc, parse } from '../public/calc.js';
+import { calc, parse, planned, shift, historyDates, exportTable } from '../public/calc.js';
 
 const day = { s: 420, e: 960, b: 60 };
 const pick = (d, now) => { const { early, work, after, plus, minus, tot } = calc(d, now); return { early, work, after, plus, minus, tot }; };
@@ -23,3 +23,25 @@ test('tolkar tider', () => {
   assert.deepEqual(['7', '0700', '7:00', '7.30', '1600', ''].map(parse), [420, 420, 420, 450, 960, null]);
   for (const x of ['25', '0790', 'abc']) assert.ok(Number.isNaN(parse(x)));
 });
+test('schemat hör till dagen', () => {
+  assert.equal(shift({ s: 420, e: 960 }), '07:00–16:00');
+  assert.equal(shift({ s: 420 }), '07:00');
+  assert.equal(shift({ i: 420 }), '');
+  assert.equal(planned({ s: 420, e: 960, b: 60 }), 480);
+  assert.equal(planned({ s: 1320, e: 360, b: 30 }), 450);
+  assert.equal(planned({ s: 420 }), 0);
+});
+const days = {
+  '2026-05-04': { s: 420, e: 960, b: 60, i: 418, o: 985, c: 'plus' }, '2026-05-11': { s: 540, e: 1080, b: 30, i: 540, o: 1050 },
+  '2026-05-12': { s: 360, e: 900, b: 60 }, '2026-05-13': { i: 480, o: 720 }, '2026-05-14': { s: 420, e: 960, b: 60, i: 420 },
+  '2026-05-20': { s: 420, e: 960, b: 60 }, '2026-05-21': { s: 420, e: 960, b: 60 }, '2026-06-01': { s: 420, e: 960, i: 420, o: 960 },
+};
+test('historiken har passerade scheman men inte dagens och framtidens', () => assert.deepEqual(historyDates(days, '2026-05', '2026-05-20'), ['2026-05-04', '2026-05-11', '2026-05-12', '2026-05-13', '2026-05-14']));
+test('exporten visar varje dags eget schema', () => assert.deepEqual(exportTable(days, '2026-05', '2026-05-20', ';').split('\r\n'), [
+  'Datum;Schemalagt pass;Schema start;Schema slut;Schemalagd min;In;Ut;Rast min;Räknad min;Plustid min;Minustid min',
+  '2026-05-04;07:00–16:00;07:00;16:00;480;06:58;16:25;60;505;25;0',
+  '2026-05-11;09:00–18:00;09:00;18:00;510;09:00;17:30;30;480;0;30',
+  '2026-05-12;06:00–15:00;06:00;15:00;480;;;;;;',
+  '2026-05-13;;;;;08:00;12:00;0;240;0;0',
+  '2026-05-14;07:00–16:00;07:00;16:00;480;07:00;;;;;',
+]));

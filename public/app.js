@@ -1,4 +1,4 @@
-import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open} from './calc.js';
+import {pad,hm,dur,parse,calc,onBreak,crossesMidnight as cross,isOpen as open,shift,planned as plan,historyDates,exportTable} from './calc.js';
 import {stacked,line,spans} from './charts.js';
 const $=s=>document.querySelector(s),D=['Sön','Mån','Tis','Ons','Tor','Fre','Lör'];
 const k=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
@@ -46,7 +46,7 @@ function change(msg,fn){const old=JSON.stringify(db);fn();save(JSON.parse(old));
 function toast(msg,old){undo=old||null;const t=$('#toast');t.innerHTML=`<span>${msg}</span>${old?'<button data-a="undo">Ångra</button>':'<span></span>'}`;t.hidden=false;clearTimeout(tid);tid=setTimeout(()=>t.hidden=true,6000)}
 
 function cur(){const y=add(today(),-1);return open(day(y))&&cross(day(y))&&day(today()).i==null?y:today()}
-const span=d=>d.s==null?'Ingen tid':hm(d.s)+(d.e==null?'':'–'+hm(d.e));
+const span=d=>shift(d)||'Ingen tid';
 
 function bar(d,out){const r=calc(d,out);let a=Math.min(r.s??1e9,r.i??1e9),z=Math.max(r.e??0,r.o??0);if(a>1e8)return'';z=Math.max(z,a+60);
  const p=x=>(x-a)/(z-a)*100,seg=(c,x,y)=>y>x?`<i class="${c}" style="left:${p(x)}%;width:${Math.max(.8,p(y)-p(x))}%"></i>`:'';
@@ -75,19 +75,19 @@ function vIdag(){const q=cur(),d=day(q),r=calc(d,open(d)?now():null),nx=add(q,1)
  <section class="card"><div class="row"><div><p class="soft">${q===today()?'I morgon':'Nästa dag'}, ${long(nx).toLowerCase()}</p><h2 class="num" style="margin-top:4px">${n.s==null?'Ingen tid inlagd':span(n)}</h2></div><button data-a="day" data-v="${nx}">${n.s==null?'Lägg in':'Ändra'}</button></div>
  ${n.s==null?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>`}
 const totals=qs=>qs.reduce((a,q)=>{const r=calc(day(q));if(r.done){a.t+=r.tot;a.p+=r.plus;a.m+=r.minus}return a},{t:0,p:0,m:0});
-const sums=x=>`<section class="sum"><div><span class="soft">Räknad tid</span><b class="num">${dur(x.t)}</b></div><div><span class="soft">Plustid</span><b class="num hotx">${dur(x.p)}</b></div><div><span class="soft">Minustid</span><b class="num">${dur(x.m)}</b></div></section>`;
+const sums=(x,qs)=>`<section class="sum"><div><span class="soft">Räknad tid</span><b class="num">${dur(x.t)}</b></div><div><span class="soft">Plustid</span><b class="num hotx">${dur(x.p)}</b></div><div><span class="soft">Minustid</span><b class="num">${dur(x.m)}</b></div></section><p class="soft">Schemalagt: ${dur(qs.reduce((n,q)=>n+plan(day(q)),0))} efter rast.</p>`;
 function vVecka(){wk=wk||monday(today());const qs=[...Array(7)].map((_,i)=>add(wk,i));
  return`<header class="row"><h1>Vecka ${weekNo(wk)}</h1><div class="chips"><button data-a="wk" data-v="-7" aria-label="Föregående vecka">‹</button><button data-a="wk" data-v="7" aria-label="Nästa vecka">›</button></div></header>
- <button class="main" data-a="week">Lägg in tider för veckan</button>${sums(totals(qs))}
+ <button class="main" data-a="week">Lägg in tider för veckan</button>${sums(totals(qs),qs)}
  <div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}" class="${q===today()?'t':''}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num ${d.s==null?'soft':''}">${span(d)}${d.i!=null?`<br><small class="soft">Stämplat ${hm(d.i)}–${hm(d.o)}</small>`:''}</span><span class="r num">${r.done?dur(r.tot):onBreak(d)?'På rast':open(d)?'Pågår':''}${d.bq?'<br><small class="hotx">Fyll i rast</small>':r.ask?'<br><small class="hotx">Välj plustid</small>':r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div>
  <section class="card"><h2>Mina scheman</h2><p class="soft">Snabbval när du lägger in en dag. Du sparar nya från dagens formulär.</p><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="rmtpl" data-v="${i}" aria-label="Ta bort ${hm(t[0])} till ${hm(t[1])}">${hm(t[0])}–${hm(t[1])} &nbsp;×</button>`).join('')||'<span class="soft">Inga sparade.</span>'}</div></section>`}
-const moDays=()=>Object.keys(db.days).filter(q=>q.startsWith(mo)&&calc(day(q)).done).sort();
+const moDays=()=>historyDates(db.days,mo,today());
 function vRapport(){mo=mo||today().slice(0,7);const qs=moDays(),n=qs.filter(q=>calc(day(q)).ask||day(q).bq).length;
- return`<header class="row"><h1>${cap(dt(mo+'-01').toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h1><div class="chips"><button data-a="mo" data-v="-1" aria-label="Föregående månad">‹</button><button data-a="mo" data-v="1" aria-label="Nästa månad">›</button></div></header>${sums(totals(qs))}
+ return`<header class="row"><h1>${cap(dt(mo+'-01').toLocaleDateString('sv-SE',{month:'long',year:'numeric'}))}</h1><div class="chips"><button data-a="mo" data-v="-1" aria-label="Föregående månad">‹</button><button data-a="mo" data-v="1" aria-label="Nästa månad">›</button></div></header>${sums(totals(qs),qs)}
  ${n?`<p class="hotx">${n} ${n>1?'dagar':'dag'} saknar rast eller val av plustid.</p>`:''}
- ${qs.length?`<div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num">${hm(d.i)}–${hm(d.o)}${r.minus?`<br><small class="soft">${dur(r.minus)} minus</small>`:''}</span><span class="r num">${dur(r.tot)}${r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}</span></button>`}).join('')}</div><button class="main" data-a="file">Ladda ner till Excel</button><button data-a="copy">Kopiera rapporten</button>`:'<p class="soft">Inga färdiga dagar den här månaden.</p>'}<button class="link" data-a="logout">Logga ut</button>`}
+ ${qs.length?`<div class="days">${qs.map(q=>{const d=day(q),r=calc(d),x=dt(q);return`<button data-a="day" data-v="${q}"><span><b>${D[x.getDay()]}</b><br><small class="soft">${x.getDate()}/${x.getMonth()+1}</small></span><span class="num ${d.i==null?'soft':''}">${d.i==null?'Inte stämplat':hm(d.i)+'–'+hm(d.o)}<br><small class="soft">${d.s==null?'Inget schema':'Schema '+shift(d)}</small></span><span class="r num">${r.done?dur(r.tot):d.i!=null?'<small class="hotx">Fyll i sluttid</small>':''}${r.plus?`<br><small class="hotx">varav +${dur(r.plus)}</small>`:''}${r.minus?`<br><small class="soft">${dur(r.minus)} minus</small>`:''}</span></button>`}).join('')}</div><button class="main" data-a="file">Ladda ner till Excel</button><button data-a="copy">Kopiera rapporten</button>`:'<p class="soft">Ingen historik den här månaden.</p>'}<button class="link" data-a="logout">Logga ut</button>`}
 const running=q=>open(day(q))&&q===cur(),res=q=>calc(day(q),running(q)?now():null);
-const planned=q=>{const d=day(q),r=calc(d);return d.s!=null&&d.e!=null?Math.max(0,r.e-r.s-(d.b||0)):0};
+const planned=q=>plan(day(q));
 const mname=(s,o)=>dt(s).toLocaleDateString('sv-SE',o).replace('.','');
 function period(){const y=ref.slice(0,4),m=ref.slice(0,7);
  if(per==='week'){const a=monday(ref);return{title:'Vecka '+weekNo(ref)+', '+dt(add(a,3)).getFullYear(),days:[...Array(7)].map((_,i)=>add(a,i))}}
@@ -95,13 +95,13 @@ function period(){const y=ref.slice(0,4),m=ref.slice(0,7);
  return{title:y,days:[...Array(366)].map((_,i)=>add(y+'-01-01',i)).filter(q=>q.startsWith(y))}}
 // En stapel per dag, eller per månad när hela året visas
 function slots(days){const t=today();let sum=0;const groups=per==='year'?[...Array(12)].map((_,i)=>days.filter(q=>+q.slice(5,7)===i+1)):days.map(q=>[q]);
- return groups.map(g=>{const a={work:0,plus:0,minus:0,n:0},f=[];for(const q of g){const r=res(q);if(r.i==null||!(r.done||running(q)))continue;a.work+=r.work;a.plus+=r.plus;a.minus+=r.minus;a.n++;f.push([r.i,r.o])}
-  sum+=a.plus;const avg=j=>f.length?Math.round(f.reduce((n,x)=>n+x[j],0)/f.length):null,q=g[0],x=dt(q);
-  return{...a,from:avg(0),to:avg(1),value:q>t?null:sum,now:g.includes(t),
+ return groups.map(g=>{const a={work:0,plus:0,minus:0,n:0,plan:0},f=[],sc=[];for(const q of g){const r=res(q),d=day(q);a.plan+=planned(q);if(d.s!=null&&d.e!=null&&(per!=='year'||r.done))sc.push([r.s,r.e]);if(r.i==null||!(r.done||running(q)))continue;a.work+=r.work;a.plus+=r.plus;a.minus+=r.minus;a.n++;f.push([r.i,r.o])}
+  sum+=a.plus;const mean=(l,j)=>l.length?Math.round(l.reduce((n,x)=>n+x[j],0)/l.length):null,avg=j=>mean(f,j),q=g[0],x=dt(q);
+  return{...a,from:avg(0),to:avg(1),s0:mean(sc,0),s1:mean(sc,1),shift:per==='year'?'':shift(day(g[0])),value:q>t?null:sum,now:g.includes(t),
    label:per==='year'?cap(mname(q,{month:'short'})).slice(0,3):per==='week'?D[x.getDay()]+' '+x.getDate():String(x.getDate()),title:per==='year'?cap(mname(q,{month:'long'})):long(q)}})}
 const sumOf=qs=>qs.reduce((a,q)=>{const r=res(q);if(r.done||running(q)){a.t+=r.tot;a.p+=r.plus;a.m+=r.minus}return a},{t:0,p:0,m:0});
 function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=monday(t),week=[...Array(7)].map((_,i)=>add(a,i)),y=Object.keys(db.days).filter(x=>x.startsWith(t.slice(0,4))),m=y.filter(x=>x.startsWith(t.slice(0,7)));
- const w=sumOf(week),plan=week.reduce((n,x)=>n+planned(x),0),mt=sumOf(m),yt=sumOf(y),p=period(),sl=slots(p.days),any=sl.some(s=>s.n);
+ const w=sumOf(week),plan=week.reduce((n,x)=>n+planned(x),0),mt=sumOf(m),yt=sumOf(y),p=period(),sl=slots(p.days),any=sl.some(s=>s.n||s.plan||s.shift);
  const todo=Object.keys(db.days).filter(x=>db.days[x].bq||calc(day(x)).ask||(open(day(x))&&x<t&&x!==q)).sort();
  const state=onBreak(d)?'På rast':on?'Instämplad':d.o!=null?'Klart för dagen':'Inte instämplad',left=on&&r.e!=null?r.e-r.o:null;
  const tile=(l,v,sub,c)=>`<section class="card tile"><p class="soft">${l}</p><p class="num v">${v}</p><p class="soft"><small>${sub}</small></p></section>`;
@@ -113,9 +113,9 @@ function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=mond
  <div class="tiles">${tile('Den här veckan',dur(w.t),plan?`av ${dur(plan)} inlagda`:'Inga tider inlagda')}${tile('Den här månaden',dur(mt.t),mt.m?dur(mt.m)+' minustid':'Ingen minustid')}${tile('Plustid i månaden',dur(mt.p),'Räknas in i tiden')}${tile('Plustid i år',dur(yt.p),yt.m?dur(yt.m)+' minustid':'Ingen minustid')}</div></div>
  ${todo.length?`<section class="card todo"><h2>Att fylla i</h2><div class="chips">${todo.slice(-8).map(x=>`<button data-a="${open(day(x))?'day':'ask'}" data-v="${x}">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}: ${open(day(x))?'sluttid':[db.days[x].bq?'rast':'',calc(day(x)).ask?'plustid':''].filter(Boolean).join(' och ')}</button>`).join('')}</div></section>`:''}
  <div class="row filter"><h2>${p.title}</h2><div class="chips">${[['week','Vecka'],['month','Månad'],['year','År']].map(([v,l])=>`<button data-a="per" data-v="${v}" aria-pressed="${per===v}">${l}</button>`).join('')}<button data-a="ref" data-v="-1" aria-label="Föregående period">‹</button><button data-a="ref" data-v="0">Nu</button><button data-a="ref" data-v="1" aria-label="Nästa period">›</button></div></div>
- ${any?`<section class="card"><div class="row"><h3>Räknad tid per ${per==='year'?'månad':'dag'}</h3><div class="legend"><span class="key work">Arbetstid</span><span class="key plus">Plustid</span></div></div><div id="c1" class="chart"></div></section>
- <div class="two"><section class="card"><h3>Plustid, summerad</h3><div id="c2" class="chart"></div></section><section class="card"><h3>${per==='year'?'In och ut, snitt per månad':'In och ut per dag'}</h3><div id="c3" class="chart"></div></section></div>
- <details class="card"><summary>Visa siffrorna som tabell</summary><div class="scroll"><table><thead><tr><th>${per==='year'?'Månad':'Dag'}</th><th>In</th><th>Ut</th><th>Arbetstid</th><th>Plustid</th><th>Minustid</th></tr></thead><tbody>${sl.filter(s=>s.n).map(s=>`<tr><td>${s.title}</td><td>${hm(s.from)}</td><td>${hm(s.to)}</td><td>${dur(s.work)}</td><td>${dur(s.plus)}</td><td>${dur(s.minus)}</td></tr>`).join('')}</tbody></table></div></details>`:'<section class="card"><p class="soft">Inga stämplade tider i perioden. Graferna fylls på när du stämplar.</p></section>'}
+ ${any?`<section class="card"><div class="row"><h3>Räknad tid per ${per==='year'?'månad':'dag'}</h3><div class="legend"><span class="key work">Arbetstid</span><span class="key plus">Plustid</span><span class="key plan">Schemalagt</span></div></div><div id="c1" class="chart"></div></section>
+ <div class="two"><section class="card"><h3>Plustid, summerad</h3><div id="c2" class="chart"></div></section><section class="card"><div class="row"><h3>${per==='year'?'In och ut, snitt per månad':'In och ut per dag'}</h3><div class="legend"><span class="key work">Stämplat</span><span class="key plan">Schemalagt</span></div></div><div id="c3" class="chart"></div></section></div>
+ <details class="card"><summary>Visa siffrorna som tabell</summary><div class="scroll"><table><thead><tr><th>${per==='year'?'Månad':'Dag'}</th>${per==='year'?'':'<th>Schema</th>'}<th>Schemalagd tid</th><th>In</th><th>Ut</th><th>Arbetstid</th><th>Plustid</th><th>Minustid</th></tr></thead><tbody>${sl.filter(s=>s.n||s.plan||s.shift).map(s=>`<tr><td>${s.title}</td>${per==='year'?'':`<td>${s.shift}</td>`}<td>${s.plan?dur(s.plan):''}</td><td>${hm(s.from)}</td><td>${hm(s.to)}</td>${s.n?`<td>${dur(s.work)}</td><td>${dur(s.plus)}</td><td>${dur(s.minus)}</td>`:'<td></td><td></td><td></td>'}</tr>`).join('')}</tbody></table></div></details>`:'<section class="card"><p class="soft">Inga tider i perioden. Graferna fylls på när du stämplar.</p></section>'}
  <section><h2 style="margin-bottom:14px">Kommande sju dagar</h2><div class="next">${[...Array(7)].map((_,i)=>add(t,i+1)).map(x=>`<button data-a="day" data-v="${x}"><span class="soft">${cap(mname(x,{weekday:'short',day:'numeric',month:'short'}))}</span><b class="num ${day(x).s==null?'soft':''}">${span(day(x))}</b></button>`).join('')}</div></section>`}
 // Sekunderna går bara när tiden räknas
 function clock(){const q=cur(),d=day(q),r=res(q),n=now(),go=running(q)&&!onBreak(d)&&calc(d,n+1).work>r.work;
@@ -123,10 +123,10 @@ function clock(){const q=cur(),d=day(q),r=res(q),n=now(),go=running(q)&&!onBreak
 // Allt växer fram när sidan laddas eller perioden byts. Ändras en siffra rör sig bara de staplar som ändrats, och kurvan om plustiden är ny.
 let drawn=null,began=0;
 function draw(){if(!$('#c1'))return;const sl=slots(period().days),title=period().title,same=drawn?.title===title,plus=String(sl.map(s=>s.plus)),t=performance.now();
- if(!same)began=t;const full=t-began<1500,ago=full?t-began:0,prev=full?null:drawn.sl,animate=full||plus!==drawn.plus;drawn={title,sl,plus};const h=v=>v%60?dur(v):v/60+' h',yr=per==='year';
- stacked($('#c1'),{slots:sl,fmt:h,label:'Stapeldiagram över räknad tid. Siffrorna finns i tabellen nedanför.',height:260,prev,ago,tip:s=>s.n?[['Arbetstid',dur(s.work),'work'],['Plustid',dur(s.plus),'plus'],['Totalt',dur(s.work+s.plus)]]:[['Ingen tid','']]});
+ if(!same)began=t;const full=t-began<1500,ago=full?t-began:0,prev=full?null:drawn.sl,animate=full||plus!==drawn.plus;drawn={title,sl,plus};const h=v=>v&&v<60?v+' min':String(v/60).replace('.',',')+' h',yr=per==='year';
+ stacked($('#c1'),{slots:sl,fmt:h,label:'Stapeldiagram över räknad tid. Siffrorna finns i tabellen nedanför.',height:260,prev,ago,tip:s=>[...(s.n?[['Arbetstid',dur(s.work),'work'],['Plustid',dur(s.plus),'plus'],['Totalt',dur(s.work+s.plus)]]:s.plan?[]:[['Ingen tid','']]),...(s.plan?[['Schemalagt',dur(s.plan),'plan']]:[])]});
  line($('#c2'),{slots:sl,fmt:h,end:dur,animate,ago,label:'Linjediagram över summerad plustid.',tip:s=>s.value==null?[['Inte än','']]:[['Plustid hittills',dur(s.value),'plus'],[yr?'Under månaden':'Den här dagen',dur(s.plus)]]});
- spans($('#c3'),{slots:sl,fmt:hm,prev,ago,label:'Diagram över in- och utstämpling.',tip:s=>s.n?[[yr?'In, snitt':'In',hm(s.from)],[yr?'Ut, snitt':'Ut',hm(s.to)]]:[['Ingen tid','']]})}
+ spans($('#c3'),{slots:sl,fmt:hm,prev,ago,label:'Diagram över in- och utstämpling.',tip:s=>[...(s.n?[[yr?'In, snitt':'In',hm(s.from)],[yr?'Ut, snitt':'Ut',hm(s.to)]]:s.s0==null?[['Ingen tid','']]:[]),...(s.s0==null?[]:[[yr?'Schema, snitt':'Schema',hm(s.s0)+'–'+hm(s.s1),'plan']])]})}
 function render(){if(!db)return;$('nav').hidden=false;const dt0=$('#app details')?.open;$('#tip').hidden=true;$('#app').className=tab==='oversikt'?'wide':'';$('#app').innerHTML={oversikt:vOversikt,idag:vIdag,vecka:vVecka,rapport:vRapport}[tab]();
  if(tab==='oversikt'){if(dt0&&$('#app details'))$('#app details').open=true;draw();live()}
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));
@@ -194,7 +194,7 @@ const A={
  async copy(){try{await navigator.clipboard.writeText(table('\t'));toast('Rapporten är kopierad. Klistra in den i Excel.')}catch{toast('Kopiering kräver https. Ladda ner filen i stället.')}},
  file(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+table(';')],{type:'text/csv;charset=utf-8'}));a.download='klockrent-'+mo+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},
  async logout(){await flush();if(waiting())return toast('Vänta med att logga ut. Allt är inte skickat till servern än.');try{await api('POST','logout',{})}catch{return toast('Ingen kontakt med servern.')}localStorage.removeItem('klockrent.data');login()}};
-const table=sep=>['Datum;Start;Slut;In;Ut;Rast min;Räknad min;Plustid min;Minustid min'.replaceAll(';',sep),...moDays().map(q=>{const d=day(q),r=calc(d);return[q,hm(d.s),hm(d.e),hm(d.i),hm(d.o),r.br,r.tot,r.plus,r.minus].join(sep)})].join('\r\n');
+const table=sep=>exportTable(db.days,mo,today(),sep);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v,b)});
 $('#dlg').addEventListener('input',e=>{if(form?.t==='end'){if(e.target.id==='bm')$('#ra0').value=$('#rb0').value='';else $('#bm').value=''}pre()});
 $('#dlg').addEventListener('close',()=>form=null);

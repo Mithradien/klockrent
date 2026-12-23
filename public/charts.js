@@ -1,7 +1,7 @@
 // Diagram för översikten, ritade som SVG i behållarens bredd.
 // slots: [{ label, title, ... }], fmt: värde → text, tip: slot → [[namn, värde, färgklass?], …]
 const NS = 'http://www.w3.org/2000/svg';
-const L = 46, R = 12, T = 14, B = 26;
+const L = 54, R = 12, T = 14, B = 26;
 const el = (tag, attrs, parent, text) => {
   const n = document.createElementNS(NS, tag);
   for (const k in attrs) n.setAttribute(k, attrs[k]);
@@ -44,7 +44,7 @@ function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip, onHove
     t.style.top = Math.max(8, e.clientY - t.offsetHeight - 12) + 'px';
   });
   svg.addEventListener('pointerleave', hide);
-  return { marks, x, y, thick: Math.min(24, Math.max(3, band * .62)), lo };
+  return { marks, x, y, band, thick: Math.min(24, Math.max(3, band * .62)), lo };
 }
 
 // Stapel med rundad topp och rak bas
@@ -59,9 +59,17 @@ const growing = (parent, base, was, i, n, ago = 0) => el('g', was === 1 ? {} : {
 const ratio = (before, after) => after > 0 ? (before || 0) / after : 1;
 
 // prev = förra värdena när samma period ritas om: då rör sig bara det som ändrats. Utan prev växer alla staplar fram.
+// Schemat som ljus bakgrund bakom stapeln, med tydlig kant där det börjar och slutar
+const backdrop = (f, i, from, to, edges) => {
+  const w = Math.min(f.band - 1, f.thick + 8), x = f.x(i) - w / 2, a = f.y(to), b = f.y(from);
+  el('rect', { class: 'plan', x, y: a, width: w, height: Math.max(0, b - a) }, f.marks);
+  for (const y of edges ? [a, b] : [a]) el('line', { class: 'edge', x1: x, x2: x + w, y1: y, y2: y }, f.marks);
+};
+
 export function stacked(box, o) {
-  const f = frame(box, { ...o, max: Math.max(60, ...o.slots.map(s => s.work + s.plus)) });
+  const f = frame(box, { ...o, max: Math.max(60, ...o.slots.map(s => Math.max(s.work + s.plus, s.plan || 0))) });
   o.slots.forEach((s, i) => {
+    if (s.plan) backdrop(f, i, 0, s.plan);
     const p = o.prev?.[i], g = growing(f.marks, f.y(0), ratio(p ? p.work + p.plus : 0, s.work + s.plus), i, o.slots.length, o.ago);
     const mid = f.y(s.work), top = f.y(s.work + s.plus), both = s.work > 0 && s.plus > 0;
     column(g, f.x(i), f.thick, mid, f.y(0), 'work', !both);
@@ -110,11 +118,12 @@ export function line(box, o) {
   };
 }
 
-// Från in- till utstämpling. from/to i minuter, null = ingen tid.
+// Från in- till utstämpling (from/to) mot schemat (s0/s1), i minuter. null = ingen tid.
 export function spans(box, o) {
-  const has = o.slots.filter(s => s.from != null);
-  const f = frame(box, { ...o, min: has.length ? Math.min(...has.map(s => s.from)) : 360, max: has.length ? Math.max(...has.map(s => s.to)) : 1080 });
+  const all = o.slots.flatMap(s => [s.from, s.to, s.s0, s.s1]).filter(v => v != null);
+  const f = frame(box, { ...o, min: all.length ? Math.min(...all) : 360, max: all.length ? Math.max(...all) : 1080 });
   o.slots.forEach((s, i) => {
+    if (s.s0 != null) backdrop(f, i, s.s0, s.s1, true);
     if (s.from == null) return;
     const p = o.prev?.[i], g = growing(f.marks, f.y(s.from), ratio(p ? p.to - p.from : 0, s.to - s.from), i, o.slots.length, o.ago);
     const top = f.y(s.to), h = Math.max(2, f.y(s.from) - top);

@@ -60,7 +60,7 @@ nav{inset:0 0 auto;border-top:0;border-bottom:1px solid var(--line);z-index:1}ma
 .on::before{width:8px;height:8px;background:var(--work)}
 .going h2::before{animation:puls 2s infinite}@keyframes puls{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){.going h2::before{animation:none}}
 .filter{margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.legend{display:flex;gap:18px;font-size:14px}.key::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--work)}.key.plus::before{background:var(--plus)}
+.legend{display:flex;gap:18px;font-size:14px}.key::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--work)}.key.plus::before{background:var(--plus)}.key.plan::before{background:var(--line);border-top:2px solid var(--soft);border-radius:0}.chart .plan{fill:var(--line);opacity:.55}.chart .edge{stroke:var(--soft);stroke-width:2}
 .chart{overflow:hidden}.chart svg{display:block}.chart text{fill:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}.chart text.now,.chart text.value{fill:var(--ink);font-weight:600}
 .chart .grid{stroke:var(--line);opacity:.55}.chart .axis{stroke:var(--line)}.chart .hover{fill:var(--bg)}
 .chart .work{fill:var(--work)}.chart .plus{fill:var(--plus)}.chart .area{fill:url(#fade)}.chart .fade0{stop-color:var(--plus);stop-opacity:.38}.chart .fade1{stop-color:var(--plus);stop-opacity:.02}.chart .line{fill:none;stroke:var(--plus);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.chart .dot{fill:var(--plus);stroke:var(--card);stroke-width:2}
