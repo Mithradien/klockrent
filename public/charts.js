@@ -19,7 +19,7 @@ function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip, onHove
   const svg = el('svg', { width: w, height, viewBox: `0 0 ${w} ${height}`, role: 'img', 'aria-label': label }, box);
   const band = (w - L - R) / slots.length, x = i => L + band * (i + .5), y = v => T + (height - T - B) * (1 - (v - lo) / (hi - lo));
   for (let v = lo; v <= hi; v += st) {
-    el('line', { x1: L, x2: w - R, y1: y(v), y2: y(v), class: v === lo ? 'axis' : 'grid' }, svg);
+    el('line', { x1: L, x2: w - R, y1: y(v), y2: y(v), class: v === Math.max(lo, 0) ? 'axis' : 'grid' }, svg);
     el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, fmt(v));
   }
   const every = Math.ceil(30 / band) > 1 ? Math.max(2, Math.ceil(30 / band)) : 1;
@@ -67,13 +67,17 @@ const backdrop = (f, i, from, to, edges) => {
 };
 
 export function stacked(box, o) {
-  const f = frame(box, { ...o, max: Math.max(60, ...o.slots.map(s => Math.max(s.work + s.plus, s.plan || 0))) });
+  const f = frame(box, { ...o, max: Math.max(60, ...o.slots.map(s => Math.max(s.work + s.leave + s.plus, s.plan || 0))) });
   o.slots.forEach((s, i) => {
     if (s.plan) backdrop(f, i, 0, s.plan);
-    const p = o.prev?.[i], g = growing(f.marks, f.y(0), ratio(p ? p.work + p.plus : 0, s.work + s.plus), i, o.slots.length, o.ago);
-    const mid = f.y(s.work), top = f.y(s.work + s.plus), both = s.work > 0 && s.plus > 0;
-    column(g, f.x(i), f.thick, mid, f.y(0), 'work', !both);
-    if (s.plus > 0) column(g, f.x(i), f.thick, Math.min(top, mid - (both ? 4 : 2)), mid - (both ? 2 : 0), 'plus');
+    const p = o.prev?.[i], g = growing(f.marks, f.y(0), ratio(p ? p.work + p.leave + p.plus : 0, s.work + s.leave + s.plus), i, o.slots.length, o.ago);
+    // Delarna staplas med två punkters mellanrum, och bara den översta har rundad topp
+    const parts = ['work', 'leave', 'plus'].filter(k => s[k] > 0);
+    let sum = 0;
+    parts.forEach((k, j) => {
+      const bottom = f.y(sum) - (j ? 2 : 0), top = f.y(sum += s[k]);
+      column(g, f.x(i), f.thick, Math.min(top, bottom - 2), bottom, k, j === parts.length - 1);
+    });
   });
 }
 
@@ -94,7 +98,7 @@ export function smooth(p) {
 export function line(box, o) {
   const known = o.slots.filter(s => s.value != null);
   let follow = () => {};
-  const f = frame(box, { ...o, max: Math.max(60, ...known.map(s => s.value)), onHover: i => follow(i) });
+  const f = frame(box, { ...o, min: Math.min(0, ...known.map(s => s.value)), max: Math.max(60, ...known.map(s => s.value)), onHover: i => follow(i) });
   if (!known.length) return;
   // Kurvan går genom starten, dagarna där värdet ändras och slutet, och glider mjukt däremellan. Rutan vid pekaren visar exakta värden.
   const pts = known.map((s, i) => [f.x(i), f.y(s.value)]).filter((_, i) => i === 0 || i === known.length - 1 || known[i].value !== known[i - 1].value);

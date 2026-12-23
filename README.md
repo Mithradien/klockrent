@@ -10,9 +10,19 @@
 - Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
-- Se räknad tid, plustid och minustid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
+- Lägg in ledighet för en dag eller en period: betald ledighet, semester, sjuk/VAB eller obetald ledighet.
+- Se schemalagd tid, godkänd arbetstid, ledighet, saldo och kvarvarande övertid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
 - På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
+- Enkel vy för den som ser dåligt: svartvitt med stor text och stora knappar, där du kan tala in dagens arbetstid.
 - Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
+
+## Enkel vy
+
+Länken finns längst ner på Idag, eller lägg till `#enkel` efter adressen. Appen öppnas sedan i samma vy tills du väljer "Till vanliga vyn". Du kan byta mellan svart och vit bakgrund.
+
+Tryck på "Tala in tid" och säg till exempel "börjar halv åtta, slutar fyra, rast 30 minuter". Kontrollera tiderna och tryck på Spara. De sparas som dagens inlagda arbetstid, precis som när du skriver in den. Dina stämplingar ändras inte.
+
+Röstinmatningen kräver https och en webbläsare med stöd för den, till exempel Chrome eller Safari. Klockrent tolkar texten i webbläsaren, men webbläsaren kan skicka ljudet till sin egen taltjänst för att göra om det till text. Utan röststöd skriver du tiden i stora fält.
 
 ## Installera
 
@@ -63,19 +73,22 @@ docker compose start
 | Du stämplar in före starttid | Tiden räknas från starttiden |
 | Du kommer sent | Tiden räknas från stämplingen, utan avrundning |
 | Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
-| Du går tidigare | Mellanskillnaden visas som minustid och dras inte från plustiden |
+| Du kommer sent eller går tidigare | Mellanskillnaden blir minustid och kvittas mot plustiden i saldot |
+| Dagen har ledighet | Ledigheten fyller ut det som saknas mot schemat, hela eller delar av dagen. Den ger aldrig minustid |
+| Saldo | Plustid minus minustid. Det som är kvar över noll är kvarvarande övertid |
+| Schemalagd dag utan stämpling | Visas som "inte stämplat än" och påverkar inte saldot |
 | Rasten är inte ifylld | Dagens inlagda rast dras av och dagen markeras |
 | Sluttiden är före starttiden | Passet slutar dagen efter |
 
 ## Utveckla
 
-Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js).
+Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js) och tolkningen av talade tider i [public/tal.js](public/tal.js).
 
 En push kör bara testerna. Docker-imagen byggs när du skapar en versionstagg, till exempel `git tag v1.2.0 && git push origin v1.2.0`, eller startar "Testa och bygg" manuellt under Actions.
 
 ## In English
 
-Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime. On a computer you also get a live dashboard with charts.
+Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime. On a computer you also get a live dashboard with charts. A high-contrast view with large text and Swedish voice input is available at `#enkel`.
 
 Paste [docker-compose.yml](docker-compose.yml) as a stack, set `KLOCKRENT_PASSWORD` (at least 8 characters), and open port 8080. `KLOCKRENT_RAST` is the default break in minutes. Data is kept in the `klockrent-data` volume. Put it behind an HTTPS reverse proxy if you use it outside your home network.
 

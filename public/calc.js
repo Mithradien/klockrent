@@ -1,5 +1,7 @@
 // All tidsräkning. Tider är minuter efter midnatt.
-// En dag: { s: start, e: slut, b: rast i minuter, i: in, o: ut, r: [[rast från, rast till]], c: 'plus' | 'nej', bq: rasten är inte ifylld }
+// En dag: { s: start, e: slut, b: rast i minuter, i: in, o: ut, r: [[rast från, rast till]], c: 'plus' | 'nej', bq: rasten är inte ifylld, l: typ av ledighet }
+// Ledighet fyller ut det som saknas mot dagens schema, så dagen ger aldrig minustid.
+export const LEAVE = { betald: 'Betald ledighet', semester: 'Semester', sjuk: 'Sjuk/VAB', obetald: 'Obetald ledighet' };
 export const pad = n => String(n).padStart(2, '0');
 export const hm = m => m == null ? '' : pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 export const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
@@ -22,10 +24,11 @@ export const crossesMidnight = d => d.s != null && d.e != null && d.e <= d.s;
 export function calc(d, out) {
   let { s, e, b = 0, i, o } = d;
   o = o ?? out;
-  const r = { early: 0, after: 0, plus: 0, work: 0, minus: 0, tot: 0, br: 0, rs: [], done: d.i != null && d.o != null };
+  const r = { early: 0, after: 0, plus: 0, work: 0, minus: 0, tot: 0, br: 0, rs: [], done: d.i != null && d.o != null, plan: 0, leave: 0, type: d.l };
   if (s != null && e != null && e <= s) e += 1440;
   r.s = s; r.e = e;
-  if (i == null) return r;
+  if (s != null && e != null) r.plan = Math.max(0, e - s - (b || 0));
+  if (i == null) { if (d.l) r.leave = r.plan; return r; }
   // Instämpling efter midnatt på ett nattpass
   if (s != null && e > 1440 && i < e - 1440) i += 1440;
   if (o == null) o = i;
@@ -49,7 +52,7 @@ export function calc(d, out) {
   r.ask = r.done && r.after > 0 && !d.c;
   if (r.done) {
     if (!r.rs.length) r.work = Math.max(0, r.work - (b || 0));
-    if (e != null) r.minus = Math.max(0, e - s - (b || 0) - r.work);
+    r[d.l ? 'leave' : 'minus'] = Math.max(0, r.plan - r.work);
   }
   r.tot = r.work + r.plus;
   return r;
@@ -57,16 +60,47 @@ export function calc(d, out) {
 
 // Schemat är dagens eget: det sparas på dagen och påverkas inte av andra dagar eller av sparade scheman.
 export const shift = d => d.s == null ? '' : hm(d.s) + (d.e == null ? '' : '–' + hm(d.e));
-export const planned = d => { if (d.s == null || d.e == null) return 0; const r = calc(d); return Math.max(0, r.e - r.s - (d.b || 0)); };
+export const planned = d => calc(d).plan;
 
-// Dagar i historiken: allt som är klart, och passerade dagar som har schema eller instämpling.
-export const historyDates = (days, month, today) => Object.keys(days).filter(q => q.startsWith(month) && (calc(days[q]).done || q < today)).sort();
+// Avräkning över flera dagar, där rs är svaren från calc. Minustid kvittas mot plustid i saldot.
+// open är schemalagd tid som varken är stämplad eller ledig än.
+export function settle(rs) {
+  const x = { plan: 0, tot: 0, plus: 0, minus: 0, leave: 0, open: 0, types: {} };
+  for (const r of rs) {
+    for (const k of ['plan', 'tot', 'plus', 'minus', 'leave']) x[k] += r[k];
+    if (r.type) x.types[r.type] = (x.types[r.type] || 0) + r.leave;
+    x.open += Math.max(0, r.plan - r.work - r.minus - r.leave);
+  }
+  x.saldo = x.plus - x.minus;
+  x.left = Math.max(0, x.saldo);
+  return x;
+}
+export const signed = m => (m > 0 ? '+' : m < 0 ? '−' : '') + dur(Math.abs(m));
+
+// Dagarna som en ledighet från och med–till och med gäller. Lördagar och söndagar utan arbetstid hoppas över i en längre period.
+export function leaveDates(days, from, to) {
+  const list = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) {
+    const q = new Date(t).toISOString().slice(0, 10), d = days[q] || {};
+    if (from === to || new Date(t).getUTCDay() % 6 || d.s != null || d.i != null || d.l) list.push(q);
+  }
+  return list;
+}
+// Byter bara ledigheten på en dag. Utan typ tas den bort.
+export function applyLeave(day, type) {
+  const d = { ...day };
+  delete d.l;
+  return type ? { ...d, l: type } : d;
+}
+
+// Dagar i historiken: allt som är klart, all ledighet, och passerade dagar som har schema eller instämpling.
+export const historyDates = (days, month, today) => Object.keys(days).filter(q => q.startsWith(month) && (calc(days[q]).done || days[q].l || q < today)).sort();
 
 export function exportTable(days, month, today, sep) {
-  const head = ['Datum', 'Schemalagt pass', 'Schema start', 'Schema slut', 'Schemalagd min', 'In', 'Ut', 'Rast min', 'Räknad min', 'Plustid min', 'Minustid min'];
+  const head = ['Datum', 'Schemalagt pass', 'Schema start', 'Schema slut', 'Schemalagd min', 'In', 'Ut', 'Rast min', 'Räknad min', 'Plustid min', 'Minustid min', 'Ledighet', 'Ledighet min', 'Saldo min'];
   const rows = historyDates(days, month, today).map(q => {
     const d = days[q], r = calc(d);
-    return [q, shift(d), hm(d.s), hm(d.e), d.s != null && d.e != null ? planned(d) : '', hm(d.i), hm(d.o), ...(r.done ? [r.br, r.tot, r.plus, r.minus] : ['', '', '', ''])];
+    return [q, shift(d), hm(d.s), hm(d.e), d.s != null && d.e != null ? planned(d) : '', hm(d.i), hm(d.o), ...(r.done ? [r.br, r.tot, r.plus, r.minus] : ['', '', '', '']), LEAVE[d.l] || '', d.l ? r.leave : '', r.done || d.l ? r.plus - r.minus : ''];
   });
   return [head, ...rows].map(x => x.join(sep)).join('\r\n');
 }
