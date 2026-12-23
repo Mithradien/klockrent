@@ -1,5 +1,5 @@
 // All tidsräkning. Tider är minuter efter midnatt.
-// En dag: { s: start, e: slut, b: rast i minuter, i: in, o: ut, r: [[rast från, rast till]], c: 'plus' | 'nej', bq: rasten är inte ifylld, l: typ av ledighet, h: 'hel' | 'halv' | 'vanlig' när man själv valt hur en helgdag räknas }
+// En dag: { s: start, e: slut, b: rast i minuter, i: in, o: ut, r: [[rast från, rast till]], c: 'plus' | 'nej' för tid efter sluttid, ce: samma val för tid före starttid, bq: rasten är inte ifylld, l: typ av ledighet, h: 'hel' | 'halv' | 'vanlig' när man själv valt hur en helgdag räknas }
 // Ledighet fyller ut det som saknas mot dagens schema, så dagen ger aldrig minustid.
 export const LEAVE = { betald: 'Betald ledighet', semester: 'Semester', sjuk: 'Sjuk/VAB', obetald: 'Obetald ledighet' };
 export const pad = n => String(n).padStart(2, '0');
@@ -76,7 +76,7 @@ export const crossesMidnight = d => d.s != null && d.e != null && d.e <= d.s;
 export function calc(d, out, free = 0) {
   let { s, e, b = 0, i, o } = d;
   o = o ?? out;
-  const r = { early: 0, after: 0, plus: 0, work: 0, minus: 0, tot: 0, br: 0, rs: [], done: d.i != null && d.o != null, plan: 0, leave: 0, type: d.l };
+  const r = { early: 0, ahead: 0, extra: 0, after: 0, plus: 0, work: 0, minus: 0, tot: 0, br: 0, rs: [], done: d.i != null && d.o != null, plan: 0, leave: 0, type: d.l };
   if (s != null && e != null && e <= s) e += 1440;
   r.s = s; r.e = e;
   if (s != null && e != null) r.plan = Math.max(0, e - s - (b || 0));
@@ -94,14 +94,16 @@ export function calc(d, out, free = 0) {
   });
   const breaksIn = (x, y) => r.rs.reduce((n, [p, q]) => n + Math.max(0, Math.min(q, y) - Math.max(p, x)), 0);
   r.br = r.rs.length ? r.rs.reduce((n, [p, q]) => n + q - p, 0) : b || 0;
-  // Tid före starttid räknas aldrig
+  // Tid före starttid är plustid bara om man valt det. ahead är hela tiden från stämplingen till starttiden, även innan den har gått.
   const from = Math.max(i, s ?? i), to = e == null ? o : Math.min(o, e);
   r.from = from;
   r.early = s == null ? 0 : Math.max(0, Math.min(o, s) - i);
+  r.ahead = s == null ? 0 : Math.max(0, s - i);
+  r.askEarly = r.ahead > 0 && !d.ce;
   r.work = Math.max(0, to - from - breaksIn(from, to));
   // Tid efter sluttid är plustid bara om man valt det
   r.after = e == null ? 0 : Math.max(0, o - Math.max(e, i) - breaksIn(Math.max(e, i), o));
-  r.plus = d.c === 'plus' ? r.after : 0;
+  r.plus = (d.c === 'plus' ? r.after : 0) + (d.ce === 'plus' ? Math.max(0, r.early - breaksIn(i, from)) : 0);
   r.ask = r.done && r.after > 0 && !d.c;
   if (r.done) {
     if (!r.rs.length) r.work = Math.max(0, r.work - (b || 0));
@@ -110,7 +112,7 @@ export function calc(d, out, free = 0) {
   if (r.type === 'helgdag') {
     const left = r.plan - r.leave, extra = Math.max(0, r.work - left);
     r.work -= extra;
-    r.plus += extra;
+    r.plus += r.extra = extra;
     if (r.done) r.minus = left - r.work;
   }
   r.tot = r.work + r.plus;
