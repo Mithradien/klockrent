@@ -23,7 +23,7 @@ function frame(box, { slots, min = 0, max, fmt, label, height = 230, tip, onHove
     el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, fmt(v));
   }
   const every = Math.ceil(30 / band) > 1 ? Math.max(2, Math.ceil(30 / band)) : 1;
-  slots.forEach((s, i) => { if (i % every === 0) el('text', { x: x(i), y: height - 7, 'text-anchor': 'middle', class: s.now ? 'now' : '' }, svg, s.label); });
+  slots.forEach((s, i) => { if (i % every === 0) el('text', { x: x(i), y: height - 7, 'text-anchor': 'middle', class: (s.now ? 'now ' : '') + (s.red ? 'red' : '') }, svg, s.label); });
   const marks = el('g', {}, svg), t = document.getElementById('tip');
   const hover = el('rect', { y: T, width: band, height: height - T - B, class: 'hover', visibility: 'hidden' }, svg);
   svg.insertBefore(hover, marks);

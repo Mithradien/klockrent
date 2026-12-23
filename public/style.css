@@ -31,7 +31,7 @@ nav button{flex:1;max-width:150px;border-color:transparent;background:none}
 .row>.num,.row>button,.row>.chips{flex:none}.row>.chips{flex-wrap:nowrap}.lines{display:grid;gap:6px}.chips{display:flex;flex-wrap:wrap;gap:8px}
 .days{display:grid;background:var(--card);border-radius:20px;overflow:hidden}
 .days button{border:0;border-bottom:1px solid var(--line);border-radius:0;display:grid;grid-template-columns:48px 1fr auto;gap:10px;text-align:left;padding:12px 16px;align-items:center;background:none;min-height:64px}
-.days button:last-child{border:0}.days .t{box-shadow:inset 0 0 0 2px var(--ink);border-radius:20px}.days small{white-space:nowrap}.r{text-align:right}
+.days button:last-child{border:0}.days .t{box-shadow:inset 0 0 0 2px var(--ink);border-radius:20px}.days small{white-space:nowrap}.r{text-align:right}.days span:nth-child(2) .hotx{white-space:normal}
 .part{border-top:1px solid var(--line);padding-top:14px}.lines .tot{font-size:22px}
 dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:min(480px,100%);max-width:100%;margin:auto auto 0;border-radius:22px 22px 0 0;max-height:92dvh;overflow:auto}
 @media(min-width:900px){dialog{margin:auto;border-radius:22px}}
@@ -62,7 +62,7 @@ nav{inset:0 0 auto;border-top:0;border-bottom:1px solid var(--line);z-index:1}ma
 .going h2::before{animation:puls 2s infinite}@keyframes puls{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){.going h2::before{animation:none}}
 .settle{grid-template-columns:repeat(5,1fr)}.settle .v{font-size:26px;margin:6px 0}.filter{margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 .legend{display:flex;gap:18px;font-size:14px}.key::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--work)}.key.plus::before{background:var(--plus)}.key.leave::before{background:var(--leave)}.key.plan::before{background:var(--line);border-top:2px solid var(--soft);border-radius:0}.chart .plan{fill:var(--line);opacity:.55}.chart .edge{stroke:var(--soft);stroke-width:2}
-.chart{overflow:hidden}.chart svg{display:block}.chart text{fill:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}.chart text.now,.chart text.value{fill:var(--ink);font-weight:600}
+.chart{overflow:hidden}.chart svg{display:block}.chart text{fill:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}.chart text.red{fill:var(--hot);font-weight:600}.chart text.now,.chart text.value{fill:var(--ink);font-weight:600}
 .chart .grid{stroke:var(--line);opacity:.55}.chart .axis{stroke:var(--line)}.chart .hover{fill:var(--bg)}
 .chart .work{fill:var(--work)}.chart .plus{fill:var(--plus)}.chart .leave{fill:var(--leave)}.chart .area{fill:url(#fade)}.chart .fade0{stop-color:var(--plus);stop-opacity:.38}.chart .fade1{stop-color:var(--plus);stop-opacity:.02}.chart .line{fill:none;stroke:var(--plus);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.chart .dot{fill:var(--plus);stroke:var(--card);stroke-width:2}
 #tip{position:fixed;z-index:2;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px;min-width:170px}#tip[hidden]{display:none}#tip div{display:flex;justify-content:space-between;gap:18px;margin-top:3px}

@@ -36,14 +36,15 @@ const days = {
   '2026-05-12': { s: 360, e: 900, b: 60 }, '2026-05-13': { i: 480, o: 720 }, '2026-05-14': { s: 420, e: 960, b: 60, i: 420 },
   '2026-05-20': { s: 420, e: 960, b: 60 }, '2026-05-21': { s: 420, e: 960, b: 60 }, '2026-06-01': { s: 420, e: 960, i: 420, o: 960 },
 };
-test('historiken har passerade scheman men inte dagens och framtidens', () => assert.deepEqual(historyDates(days, '2026-05', '2026-05-20'), ['2026-05-04', '2026-05-11', '2026-05-12', '2026-05-13', '2026-05-14']));
+test('historiken har passerade scheman men inte dagens och framtidens', () => assert.deepEqual(historyDates(days, '2026-05', '2026-05-20'), ['2026-05-01', '2026-05-04', '2026-05-11', '2026-05-12', '2026-05-13', '2026-05-14']));
 test('exporten visar varje dags eget schema', () => assert.deepEqual(exportTable(days, '2026-05', '2026-05-20', ';').split('\r\n'), [
-  'Datum;Schemalagt pass;Schema start;Schema slut;Schemalagd min;In;Ut;Rast min;Räknad min;Plustid min;Minustid min;Ledighet;Ledighet min;Saldo min',
-  '2026-05-04;07:00–16:00;07:00;16:00;480;06:58;16:25;60;505;25;0;;;25',
-  '2026-05-11;09:00–18:00;09:00;18:00;510;09:00;17:30;30;480;0;30;;;-30',
-  '2026-05-12;06:00–15:00;06:00;15:00;480;;;;;;;;;',
-  '2026-05-13;;;;;08:00;12:00;0;240;0;0;;;0',
-  '2026-05-14;07:00–16:00;07:00;16:00;480;07:00;;;;;;;;',
+  'Datum;Schemalagt pass;Schema start;Schema slut;Schemalagd min;In;Ut;Rast min;Räknad min;Plustid min;Minustid min;Ledighet;Ledighet min;Saldo min;Helgdag',
+  '2026-05-01;;;;;;;;;;;Helgdag;0;0;Första maj',
+  '2026-05-04;07:00–16:00;07:00;16:00;480;06:58;16:25;60;505;25;0;;;25;',
+  '2026-05-11;09:00–18:00;09:00;18:00;510;09:00;17:30;30;480;0;30;;;-30;',
+  '2026-05-12;06:00–15:00;06:00;15:00;480;;;;;;;;;;',
+  '2026-05-13;;;;;08:00;12:00;0;240;0;0;;;0;',
+  '2026-05-14;07:00–16:00;07:00;16:00;480;07:00;;;;;;Helgdag;480;0;Kristi himmelsfärdsdag',
 ]));
 test('veckoplanerarens rader', () => {
   const row = (s, e, b = '', off = false) => readShift({ s, e, b, off }, 60);
@@ -106,5 +107,5 @@ test('ledighet ändrar bara ledigheten, och nytt schema behåller den', () => {
   assert.deepEqual(applyLeave(applyLeave(d, 'semester'), ''), d);
   assert.deepEqual(applyShift({ ...day, l: 'semester' }, { s: null }), { l: 'semester' });
   assert.deepEqual(historyDates({ '2026-12-30': { l: 'semester' } }, '2026-12', '2026-12-23'), ['2026-12-30']);
-  assert.match(exportTable({ '2026-12-10': { ...day, l: 'betald' } }, '2026-12', '2026-12-23', ';'), /;480;;;;;;;Betald ledighet;480;0$/);
+  assert.match(exportTable({ '2026-12-10': { ...day, l: 'betald' } }, '2026-12', '2026-12-23', ';'), /;480;;;;;;;Betald ledighet;480;0;$/);
 });
