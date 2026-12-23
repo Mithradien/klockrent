@@ -71,6 +71,8 @@ docker compose start
 
 Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen finns i [public/calc.js](public/calc.js).
 
+En push kör bara testerna. Docker-imagen byggs när du skapar en versionstagg, till exempel `git tag v1.2.0 && git push origin v1.2.0`, eller startar "Testa och bygg" manuellt under Actions.
+
 ## In English
 
 Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime. On a computer you also get a live dashboard with charts.
