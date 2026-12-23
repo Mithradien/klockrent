@@ -40,7 +40,8 @@ dialog form{display:grid;gap:18px;padding:22px 18px calc(22px + env(safe-area-in
 .f{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.f.two{grid-template-columns:1fr 1fr}
 label{display:grid;gap:4px;font-size:14px}
 input{width:100%;height:48px;border:1px solid var(--soft);border-radius:12px;background:var(--bg);padding:0 12px;font-size:18px;font-variant-numeric:tabular-nums}
-.wk{display:grid;grid-template-columns:74px 1fr 1fr;gap:8px;align-items:center}
+.wk{display:grid;grid-template-columns:44px 1fr 1fr .72fr 44px;gap:6px;align-items:center}.wrows{display:grid;gap:6px}.wk input:not([type=checkbox]){padding:0 4px;text-align:center}.wk.t b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}.wk>small{text-align:center}.wk>small:first-child{text-align:left}
+.off{display:grid;place-items:center;height:48px;cursor:pointer}.off input{width:24px;height:24px;accent-color:var(--ink);margin:0}input[aria-invalid]{border:2px solid var(--hot)}.plan .chips button{font-size:15px}
 .act{display:flex;gap:10px}.act button{flex:1}
 #toast{border:2px solid var(--bg);position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);font-size:15px;min-height:52px}
 #toast[hidden]{display:none}#toast button{background:none;border:0;text-decoration:underline;font-weight:600}
@@ -74,3 +75,6 @@ summary{cursor:pointer}.scroll{overflow-x:auto}table{width:100%;border-collapse:
 /* Staplarna växer från basen. Under fördröjningen gäller startläget. */
 .grow{animation:grow .7s cubic-bezier(.3,0,.2,1) backwards}@keyframes grow{from{transform:scaleY(var(--was,0))}}
 @media(prefers-reduced-motion:reduce){.halo,.reveal,.late,.grow{animation:none}}
+/* Summa och spara syns hela tiden, även när listan rullas */
+dialog .plan{padding-bottom:0}.foot{position:sticky;bottom:0;background:var(--card);display:grid;gap:10px;padding:10px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+@media(min-width:900px){dialog:has(.plan){width:560px}.wk{gap:10px;grid-template-columns:64px 1fr 1fr .72fr 56px}}
