@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { LEAVE } from './public/calc.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const YEAR = 365 * 24 * 3600;
@@ -31,7 +32,8 @@ export function cleanDay(d) {
   }
   if (d.c != null) { if (d.c !== 'plus' && d.c !== 'nej') return null; out.c = d.c; }
   if (d.bq) out.bq = true;
-  return out.s == null && out.i == null ? null : out;
+  if (d.l != null) { if (!Object.hasOwn(LEAVE, d.l)) return null; out.l = d.l; }
+  return out.s == null && out.i == null && !out.l ? null : out;
 }
 export function cleanTemplates(t) {
   return Array.isArray(t) && t.length <= 50 && t.every(x => Array.isArray(x) && x.length === 3 && x.every(minute)) ? t : null;

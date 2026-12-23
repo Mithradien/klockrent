@@ -10,7 +10,8 @@
 - Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
-- Se räknad tid, plustid och minustid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
+- Lägg in ledighet för en dag eller en period: betald ledighet, semester, sjuk/VAB eller obetald ledighet.
+- Se schemalagd tid, godkänd arbetstid, ledighet, saldo och kvarvarande övertid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
 - På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
 - Enkel vy för den som ser dåligt: svartvitt med stor text och stora knappar, där du kan tala in dagens arbetstid.
 - Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
@@ -72,7 +73,10 @@ docker compose start
 | Du stämplar in före starttid | Tiden räknas från starttiden |
 | Du kommer sent | Tiden räknas från stämplingen, utan avrundning |
 | Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
-| Du går tidigare | Mellanskillnaden visas som minustid och dras inte från plustiden |
+| Du kommer sent eller går tidigare | Mellanskillnaden blir minustid och kvittas mot plustiden i saldot |
+| Dagen har ledighet | Ledigheten fyller ut det som saknas mot schemat, hela eller delar av dagen. Den ger aldrig minustid |
+| Saldo | Plustid minus minustid. Det som är kvar över noll är kvarvarande övertid |
+| Schemalagd dag utan stämpling | Visas som "inte stämplat än" och påverkar inte saldot |
 | Rasten är inte ifylld | Dagens inlagda rast dras av och dagen markeras |
 | Sluttiden är före starttiden | Passet slutar dagen efter |
 

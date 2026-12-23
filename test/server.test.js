@@ -65,6 +65,8 @@ test('cleanDay och validDate', () => {
   assert.deepEqual(cleanDay({ s: 1, hej: 2, bq: true }), { s: 1, bq: true });
   assert.equal(cleanDay({ b: 60 }), null);
   assert.equal(cleanDay({ s: 1440 }), null);
+  assert.deepEqual(cleanDay({ l: 'betald' }), { l: 'betald' });
+  for (const l of ['toString', 'annat', 1]) assert.equal(cleanDay({ s: 420, l }), null);
   assert.equal(validDate('2026-13-01'), false);
 });
 test('andra enheter får veta när något ändras', async t => {
