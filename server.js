@@ -30,7 +30,7 @@ export function cleanDay(d) {
     for (const p of d.r) if (!Array.isArray(p) || p.length !== 2 || !minute(p[0]) || !(p[1] === null || minute(p[1]))) return null;
     if (d.r.length) out.r = d.r;
   }
-  if (d.c != null) { if (d.c !== 'plus' && d.c !== 'nej') return null; out.c = d.c; }
+  for (const k of ['c', 'ce']) if (d[k] != null) { if (d[k] !== 'plus' && d[k] !== 'nej') return null; out[k] = d[k]; }
   if (d.bq) out.bq = true;
   if (d.l != null) { if (!Object.hasOwn(LEAVE, d.l)) return null; out.l = d.l; }
   if (d.h != null) { if (!['hel', 'halv', 'vanlig'].includes(d.h)) return null; out.h = d.h; }

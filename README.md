@@ -7,7 +7,7 @@
 ## Vad den gör
 
 - Lägg in dagens och morgondagens arbetstider, eller planera vecka för vecka: kopiera föregående vecka, fyll mån–fre på en gång och markera lediga dagar.
-- Stämpla in och ut. Tid före starttiden räknas inte: börjar du 07:00 och stämplar 06:58 räknas tiden från 07:00.
+- Stämpla in och ut. Stämplar du in före starttiden väljer du själv om den tiden är plustid eller inte räknas.
 - Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
 - Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
 - Lägg in ledighet för en dag eller en period: betald ledighet, semester, sjuk/VAB eller obetald ledighet.
@@ -71,7 +71,7 @@ docker compose start
 
 | Läge | Vad som händer |
 | --- | --- |
-| Du stämplar in före starttid | Tiden räknas från starttiden |
+| Du stämplar in före starttid | Du väljer plustid eller "räknas inte". Utan val räknas tiden från starttiden |
 | Du kommer sent | Tiden räknas från stämplingen, utan avrundning |
 | Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
 | Du kommer sent eller går tidigare | Mellanskillnaden blir minustid och kvittas mot plustiden i saldot |

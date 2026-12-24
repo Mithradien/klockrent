@@ -109,3 +109,27 @@ test('ledighet ändrar bara ledigheten, och nytt schema behåller den', () => {
   assert.deepEqual(historyDates({ '2026-12-30': { l: 'semester' } }, '2026-12', '2026-12-23'), ['2026-12-30']);
   assert.match(exportTable({ '2026-12-10': { ...day, l: 'betald' } }, '2026-12', '2026-12-23', ';'), /;480;;;;;;;Betald ledighet;480;0;$/);
 });
+
+test('tidig instämpling: schema 08:00, start 07:45', () => {
+  const d = { s: 480, e: 1020, b: 60, i: 465, o: 1020 };
+  const yes = calc({ ...d, ce: 'plus' }), no = calc({ ...d, ce: 'nej' }), later = calc(d);
+  assert.deepEqual([yes.work, yes.plus, yes.tot, yes.minus], [480, 15, 495, 0], 'Ja ger +15 min');
+  assert.deepEqual([no.work, no.plus, no.tot, no.from], [480, 0, 480, 480], 'Nej räknar från 08:00');
+  assert.deepEqual([settle([yes]).saldo, settle([no]).saldo], [15, 0]);
+  assert.deepEqual([yes.askEarly, no.askEarly, later.askEarly, later.tot], [false, false, true, 480], 'utan val räknas inget');
+  assert.match(exportTable({ '2026-05-04': { ...d, ce: 'plus' } }, '2026-05-04', '2026-05-05', ';'), /;495;15;0;;;15;$/);
+});
+test('frågan om tidig instämpling', () => {
+  const d = { s: 480, e: 1020, b: 60, i: 465 };
+  assert.deepEqual([calc(d, 465).ahead, calc(d, 465).askEarly], [15, true], 'redan vid stämplingen');
+  assert.equal(calc({ ...d, ce: 'plus' }, 475).tot, 10, 'räknas medan den går');
+  for (const x of [{ ...d, i: 480 }, { ...d, i: 490 }, { i: 465 }, { s: 480, e: 1020 }]) assert.ok(!calc(x, 500).askEarly);
+  assert.equal(calc({ s: 1320, e: 360, i: 10, o: 360 }).ahead, 0, 'sen ankomst till nattpass');
+  assert.equal(calc({ s: 1320, e: 360, b: 0, i: 1305, o: 360, ce: 'plus' }).plus, 15, 'nattpass');
+});
+test('tidigt och sent, var sitt val, och rast före starttid', () => {
+  const d = { s: 480, e: 1020, b: 60, i: 465, o: 1050 };
+  assert.deepEqual([['plus', 'plus'], ['plus', 'nej'], ['nej', 'plus'], ['nej', 'nej']].map(([ce, c]) => calc({ ...d, ce, c }).plus), [45, 15, 30, 0]);
+  assert.equal(calc({ ...d, i: 420, o: 1020, r: [[430, 450]], ce: 'plus' }).plus, 40);
+  assert.equal(settle([calc({ ...d, o: 1005, ce: 'plus' })]).saldo, 0, 'kvittas mot tidig hemgång');
+});

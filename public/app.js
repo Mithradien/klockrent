@@ -68,19 +68,20 @@ const span=d=>shift(d)||'Ingen tid';
 function bar(d,out){const r=calc(d,out);let a=Math.min(r.s??1e9,r.i??1e9),z=Math.max(r.e??0,r.o??0);if(a>1e8)return'';z=Math.max(z,a+60);
  const p=x=>(x-a)/(z-a)*100,seg=(c,x,y)=>y>x?`<i class="${c}" style="left:${p(x)}%;width:${Math.max(.8,p(y)-p(x))}%"></i>`:'';
  let h=r.s!=null?seg('pl',r.s,r.e??z):'';
- if(r.i!=null){const end=r.e==null?r.o:Math.min(r.o,r.e);h+=seg('n',r.i,Math.min(r.o,r.from))+seg('w',r.from,end)+seg(d.c==='plus'?'p':'n',Math.max(r.e??1e9,r.i),r.o)+r.rs.map(([x,y])=>seg('b',x,y)).join('')}
+ if(r.i!=null){const end=r.e==null?r.o:Math.min(r.o,r.e);h+=seg(d.ce==='plus'?'p':'n',r.i,Math.min(r.o,r.from))+seg('w',r.from,end)+seg(d.c==='plus'?'p':'n',Math.max(r.e??1e9,r.i),r.o)+r.rs.map(([x,y])=>seg('b',x,y)).join('')}
  const lab=r.s!=null?[r.s,r.e]:[r.i,r.o>r.i?r.o:null];
  const tk=lab.map(x=>x==null?'':`<span class="${p(x)<12?'a':p(x)>88?'z':''}" style="left:${p(x)}%">${hm(x)}</span>`).join('');
  return`<div><div class="bar" aria-hidden="true">${h}</div><div class="ticks num">${tk}</div></div>`}
 const chips=()=>db.tpl.map((t,i)=>`<button type="button" class="num" data-a="tpl" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('');
 
+const earlyButton=(q,r)=>`<button class="hot" data-a="askin" data-v="${q}">Välj plustid: ${dur(r.ahead)} före starttid</button>`;
 function vIdag(){const q=cur(),d=day(q),r=C(q,d,open(d)?now():null),nx=add(q,1),n=day(nx),y=add(today(),-1);let st='',l=[];
  if(d.i==null)st=d.l?`${LEAVE[d.l]}${r.leave?', '+dur(r.leave):''}. Dagen ger ingen minustid.`:free(q)===1?'Dagen ger ingen minustid. Stämplad tid räknas som plustid.':d.s==null?'Lägg in din starttid, eller stämpla in direkt.':'Du är inte instämplad.';
  else{l.push(['Instämplad',hm(d.i)]);
-  if(r.early)l.push(['Före starttid, räknas inte',dur(r.early)]);
+  if(r.early)l.push([d.ce==='plus'?'Före starttid, plustid':'Före starttid, räknas inte',dur(r.early),d.ce==='plus']);
   r.rs.forEach(([x,y],j)=>l.push([onBreak(d)&&j===r.rs.length-1?`På rast sedan ${hm(x)}`:`Rast ${hm(x)}–${hm(y)}`,dur(y-x)]));
-  if(open(d)){l.push([r.early||d.s!=null?'Räknas från':'Räknas från stämplingen',hm(r.from)]);l.push(['Arbetad tid hittills',dur(r.tot)]);if(r.after)l.push(['Efter sluttid, välj vid utstämpling',dur(r.after)])}
-  else{l.push(['Utstämplad',hm(d.o)]);if(r.after)l.push([d.c==='plus'?'Plustid':d.c?'Efter sluttid, räknas inte':'Efter sluttid, inte valt',dur(r.after),d.c==='plus']);if(!r.rs.length&&(d.b||d.bq))l.push([d.bq?'Rast, inte ifylld':'Rast',dur(d.b||0)]);if(r.type==='helgdag'&&r.plus>(d.c==='plus'?r.after:0))l.push(['Helgdag, räknas som plustid',dur(r.plus-(d.c==='plus'?r.after:0)),true]);if(r.minus)l.push(['Minustid',dur(r.minus)]);if(d.l)l.push([LEAVE[d.l],dur(r.leave)]);l.push(['Räknad tid',dur(r.tot)])}}
+  if(open(d)){l.push([r.early||d.s!=null?'Räknas från':'Räknas från stämplingen',hm(d.ce==='plus'?r.i:r.from)]);l.push(['Arbetad tid hittills',dur(r.tot)]);if(r.after)l.push(['Efter sluttid, välj vid utstämpling',dur(r.after)])}
+  else{l.push(['Utstämplad',hm(d.o)]);if(r.after)l.push([d.c==='plus'?'Plustid':d.c?'Efter sluttid, räknas inte':'Efter sluttid, inte valt',dur(r.after),d.c==='plus']);if(!r.rs.length&&(d.b||d.bq))l.push([d.bq?'Rast, inte ifylld':'Rast',dur(d.b||0)]);if(r.extra)l.push(['Helgdag, räknas som plustid',dur(r.extra),true]);if(r.minus)l.push(['Minustid',dur(r.minus)]);if(d.l)l.push([LEAVE[d.l],dur(r.leave)]);l.push(['Räknad tid',dur(r.tot)])}}
  const done=d.o!=null;
  return`<header class="row"><h1>${long(q)}</h1><span class="num" style="font-size:22px">${hm(now())}</span></header>${holiday(q)?`<p class="${holiday(q).red?'hotx':'soft'}">${holName(q)}</p>`:''}${simpleButton}
  ${open(day(y))&&q!==y?`<div class="card"><p>Du stämplade aldrig ut i går.</p><button data-a="day" data-v="${y}">Fyll i sluttid för i går</button></div>`:''}
@@ -88,7 +89,7 @@ function vIdag(){const q=cur(),d=day(q),r=C(q,d,open(d)?now():null),nx=add(q,1),
  ${d.s==null?`<h2>Ingen tid inlagd</h2><div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${q}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:`<p class="num big">${span(d)}</p>`}
  ${bar(d,open(d)?now():null)}${st?`<p class="soft">${st}</p>`:''}
  ${l.length?`<div class="lines">${l.map(x=>`<div class="row"><span class="${x[2]?'hotx':'soft'}">${x[0]}</span><b class="num ${x[2]?'hotx':''}">${x[1]}</b></div>`).join('')}</div>`:''}
- ${done?d.bq||r.ask?`<button class="hot" data-a="ask" data-v="${q}">Fyll i ${d.bq?'rast':''}${d.bq&&r.ask?' och ':''}${r.ask?'plustid':''}</button>`:(r.after||!d.r?.length?`<button data-a="ask" data-v="${q}">Ändra ${[d.r?.length?'':'rast',r.after?'plustid':''].filter(Boolean).join(' och ')}</button>`:'')+'<p class="soft">Klart för dagen.</p>':open(d)?`${onBreak(d)?'<p><b>Du är på rast.</b></p>':''}<button id="brk" class="${onBreak(d)?'main':''}" data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'} ${hm(now())}</button><button id="stamp" class="${onBreak(d)?'':'main'}" data-a="stamp">Stämpla ut ${hm(now())}</button>`:`<button id="stamp" class="main" data-a="stamp">Stämpla in ${hm(now())}</button>`}</section>
+ ${open(d)&&r.askEarly?earlyButton(q,r):''}${done?d.bq||r.ask||r.askEarly?`<button class="hot" data-a="ask" data-v="${q}">Fyll i ${[d.bq?'rast':'',r.ask||r.askEarly?'plustid':''].filter(Boolean).join(' och ')}</button>`:(r.after||r.ahead||!d.r?.length?`<button data-a="ask" data-v="${q}">Ändra ${[d.r?.length?'':'rast',r.after||r.ahead?'plustid':''].filter(Boolean).join(' och ')}</button>`:'')+'<p class="soft">Klart för dagen.</p>':open(d)?`${onBreak(d)?'<p><b>Du är på rast.</b></p>':''}<button id="brk" class="${onBreak(d)?'main':''}" data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'} ${hm(now())}</button><button id="stamp" class="${onBreak(d)?'':'main'}" data-a="stamp">Stämpla ut ${hm(now())}</button>`:`<button id="stamp" class="main" data-a="stamp">Stämpla in ${hm(now())}</button>`}</section>
  <section class="card"><div class="row"><div><p class="soft">${q===today()?'I morgon':'Nästa dag'}, ${long(nx).toLowerCase()}</p><h2 class="num" style="margin-top:4px">${n.s==null?n.l?LEAVE[n.l]:'Ingen tid inlagd':span(n)}</h2>${n.l&&n.s!=null?`<p class="soft">${LEAVE[n.l]}</p>`:''}${holTag(nx,'')}</div><button data-a="day" data-v="${nx}">${n.s==null?'Lägg in':'Ändra'}</button></div>
  ${n.s==null&&!n.l?`<div class="chips">${db.tpl.map((t,i)=>`<button class="num" data-a="quick" data-d="${nx}" data-v="${i}">${hm(t[0])}–${hm(t[1])}</button>`).join('')}</div>`:''}</section>`}
 const sums=(qs,l)=>{const x=settle(qs.map(res)),all=settle(Object.keys(db.days).map(res)),row=(n,v,c='')=>`<div class="row"><span class="${c?'':'soft'}">${n}</span><b class="num ${c}">${v}</b></div>`,ty=Object.entries(x.types);
@@ -124,7 +125,7 @@ function vOversikt(){const q=cur(),d=day(q),on=open(d),r=res(q),t=today(),a=mond
  const todo=Object.keys(db.days).filter(x=>db.days[x].bq||C(x).ask||(open(day(x))&&x<t&&x!==q)).sort();
  const state=onBreak(d)?'På rast':on?'Instämplad':d.o!=null?'Klart för dagen':d.l?'Ledig':free(q)===1?'Helgdag':'Inte instämplad',left=on&&r.e!=null?r.e-r.o:null;
  const tile=(l,v,sub,c)=>`<section class="card tile"><p class="soft">${l}</p><p class="num v">${v}</p><p class="soft"><small>${sub}</small></p></section>`;
- const stamp=d.o!=null?'':on?`<button data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'}</button><button class="main" data-a="stamp">Stämpla ut</button>`:'<button class="main" data-a="stamp">Stämpla in</button>';
+ const stamp=d.o!=null?'':on?`${r.askEarly?`<button class="hot" data-a="askin" data-v="${q}">Välj plustid</button>`:''}<button data-a="brk">${onBreak(d)?'Avsluta rast':'Börja rast'}</button><button class="main" data-a="stamp">Stämpla ut</button>`:'<button class="main" data-a="stamp">Stämpla in</button>';
  return`<header class="row"><div><h1>${long(t)}</h1>${holiday(t)?`<p class="${holiday(t).red?'hotx':'soft'}" style="margin-top:6px">${holName(t)}</p>`:''}</div><p id="live" class="soft"></p></header>${simpleButton}
  <div class="top"><section class="card now ${on&&!onBreak(d)?'going':''}"><div class="row"><h2>${state}</h2><div class="chips">${stamp}<button data-a="day" data-v="${q}">${d.s==null&&d.i==null?'Lägg in tid':'Ändra'}</button></div></div>
  <p class="num clock" id="clock">${clock()}</p>${bar(d,on?now():null)}
@@ -162,7 +163,13 @@ function sheetLeave(q){form={t:'leave'};show(`<form><h2 id="dt">Lägg in ledighe
 function readLeave(){const l=$('#l').value,a=$('#from').value,b=$('#to').value;
  const err=!a||!b?'Välj första och sista dagen.':b<a?'Sista dagen är före den första.':add(a,366)<b?'Välj högst ett år.':'',qs=err?[]:leaveDates(db.days,a,b,db.aftnar).filter(q=>l||day(q).l);
  const red=!err&&l&&a!==b?[...Array(366)].map((_,i)=>add(a,i)).filter(q=>q<=b&&free(q)===1).length:0;return{l,qs,err,red}}
-function sheetDay(q){const d=day(q);form={t:'day',q,c:d.c};
+// Frågan om plustid, samma före starttid (ce) och efter sluttid (c)
+const plusAsk=(k,title,big=true)=>`<div style="display:grid;gap:${big?12:8}px">${big?`<h2>${title}</h2>`:`<p>${title}</p>`}<div class="act"><button type="button" data-a="${k}" data-v="plus" aria-pressed="${form[k]==='plus'}">Plustid</button><button type="button" data-a="${k}" data-v="nej" aria-pressed="${form[k]==='nej'}">Räknas inte</button></div></div>`;
+const earlyTitle=(d,r)=>`${dur(r.ahead)} före starttid ${hm(d.s)}`,afterTitle=(d,r)=>`${dur(r.after)} efter sluttid ${hm(d.e)}`;
+// Visas direkt vid instämpling före starttid
+function askIn(q){const d=day(q),r=C(q);form={t:'in',q,ce:d.ce};show(`<form><div><h2 id="dt">Instämplad ${hm(d.i)}</h2><p class="soft" style="margin-top:4px">${long(q)}</p></div>
+ ${plusAsk('ce',earlyTitle(d,r))}<p id="pre" aria-live="polite"></p><div class="act"><button type="button" data-a="close">Fyll i senare</button><button class="main">Spara</button></div></form>`);pre()}
+function sheetDay(q){const d=day(q);form={t:'day',q,c:d.c,ce:d.ce};
  show(`<form><h2 id="dt">${long(q)}</h2>${db.tpl.length?`<div class="chips">${chips()}</div>`:''}
  <div class="f">${fld('s','Starttid',hm(d.s),'0700')}${fld('e','Sluttid',hm(d.e),'1600')}${fld('b','Rast, min',d.b??db.rast)}</div>${leaveField(d.l,'Ingen')}${holiday(q)?`<label for="h">${holName(q,{})}<select id="h">${[['','Som förvalt: '+({1:'ledig',.5:'halvdag',0:'vanlig dag'})[holidayPart(q,{},db.aftnar)]],['hel','Ledig, allt arbete är plustid'],['halv','Halvdag'],['vanlig','Vanlig arbetsdag']].map(([v,l])=>`<option value="${v}" ${v===(d.h||'')?'selected':''}>${l}</option>`).join('')}</select></label>`:''}
  ${q<=today()?`<div class="f two">${fld('i','Stämplade in',hm(d.i))}${fld('o','Stämplade ut',hm(d.o))}</div><div id="rs" style="display:grid;gap:10px">${(d.r||[]).map(brow).join('')}</div><button type="button" class="link" style="justify-self:start" data-a="addr">Lägg till stämplad rast</button>`:''}
@@ -170,17 +177,19 @@ function sheetDay(q){const d=day(q);form={t:'day',q,c:d.c};
  <button type="button" data-a="savetpl" class="link" style="justify-self:start">Spara tiden som ett av mina scheman</button>
  <div class="act"><button type="button" data-a="close">Avbryt</button><button class="main">Spara</button></div>
  ${db.days[q]?`<button type="button" class="link" data-a="off" data-v="${q}">Ta bort dagens tider</button>`:''}</form>`);pre()}
-function read(){const g=id=>$('#'+id)?parse($('#'+id).value):null,d={s:g('s'),e:g('e'),i:g('i'),o:g('o'),b:+$('#b').value||0};if(form.c)d.c=form.c;if($('#l').value)d.l=$('#l').value;if($('#h')?.value)d.h=$('#h').value;
+function read(){const g=id=>$('#'+id)?parse($('#'+id).value):null,d={s:g('s'),e:g('e'),i:g('i'),o:g('o'),b:+$('#b').value||0};if(form.c)d.c=form.c;if(form.ce)d.ce=form.ce;if($('#l').value)d.l=$('#l').value;if($('#h')?.value)d.h=$('#h').value;
  const rs=[...document.querySelectorAll('#rs .f')].map((_,j)=>[g('ra'+j),g('rb'+j)]).filter(x=>x[0]!=null||x[1]!=null);if(rs.length)d.r=rs;
  let err='';if([d.s,d.e,d.i,d.o,...rs.flat()].some(Number.isNaN))err='Skriv tiden som 0700 eller 07:00.';else if(!/^\s*\d*\s*$/.test($('#b').value))err='Rasten anges i minuter.';else if(d.e!=null&&d.s==null)err='Fyll i starttid också.';else if(d.o!=null&&d.i==null)err='Fyll i när du stämplade in.';else if(rs.length&&d.i==null)err='Fyll i när du stämplade in.';else if(rs.some((x,j)=>x[0]==null||(x[1]==null&&(d.o!=null||j<rs.length-1))))err='Fyll i både början och slut på rasten.';else if(d.o!=null&&calc(d).rs.some(x=>x[1]>calc(d).o))err='Rasten ligger utanför den stämplade tiden.';
  return{d,err}}
-function pre(){if(form?.t==='end'){const{d,err}=readEnd(),r=err?{}:C(form.q,d),p=$('#pre'),tm=$('#ra0')?.value||$('#rb0')?.value;p.className=err?'hotx':'';p.textContent=err||`Rast ${dur(r.br)}. Räknad tid ${dur(r.tot)}.`;
-  document.querySelectorAll('#bc button').forEach(b=>b.setAttribute('aria-pressed',!tm&&b.dataset.v===String(+$('#bm').value||0)));document.querySelectorAll('#dlg [data-a=c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===form.c));return}
+const press=()=>document.querySelectorAll('#dlg [data-a=c],#dlg [data-a=ce]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===form[b.dataset.a]));
+function pre(){if(form?.t==='in'){const d=day(form.q),r=C(form.q),p=$('#pre');press();p.className='soft';p.textContent=form.ce==='plus'?`${dur(r.ahead)} läggs till som plustid.`:form.ce?`Tiden räknas från ${hm(d.s)}.`:'';return}
+ if(form?.t==='end'){const{d,err}=readEnd(),r=err?{}:C(form.q,d),p=$('#pre'),tm=$('#ra0')?.value||$('#rb0')?.value;p.className=err?'hotx':'';p.textContent=err||`Rast ${dur(r.br)}. Räknad tid ${dur(r.tot)}.`;
+  document.querySelectorAll('#bc button').forEach(b=>b.setAttribute('aria-pressed',!tm&&b.dataset.v===String(+$('#bm').value||0)));press();return}
  if(form?.t==='leave'){const{l,qs,err,red}=readLeave(),x=settle(qs.map(q=>calc(applyLeave(day(q),l)))),no=qs.filter(q=>day(q).s==null).length,p=$('#pre');p.className=err?'hotx':'soft';
   p.textContent=err||(!l?`Ledigheten tas bort från ${qs.length} ${qs.length===1?'dag':'dagar'}. Schemat ligger kvar.`:`${qs.length} ${qs.length===1?'dag':'dagar'}, ${dur(x.leave)} ledighet och ingen minustid.${no?` ${no} ${no===1?'dag':'dagar'} saknar arbetstid och räknas som 0 min.`:''}${red?` ${red} ${red===1?'helgdag':'helgdagar'} hoppas över.`:''}`);return}
  if(form?.t!=='day')return;const{d,err}=read(),r=err?{}:C(form.q,d),p=$('#pre');p.className=err?'hotx':'soft';
- $('#aft').innerHTML=r.done&&r.after?`<p style="margin-bottom:8px">${dur(r.after)} efter sluttid</p><div class="act"><button type="button" data-a="c" data-v="plus" aria-pressed="${form.c==='plus'}">Plustid</button><button type="button" data-a="c" data-v="nej" aria-pressed="${form.c==='nej'}">Räknas inte</button></div>`:'';
- p.textContent=err||(r.done?`Räknad tid: ${dur(r.tot)}.${r.type==='helgdag'&&r.plus?` Plustid: ${dur(r.plus)}.`:''}${r.minus?` Minustid: ${dur(r.minus)}.`:''}${d.l?` ${LEAVE[d.l]}: ${dur(r.leave)}.`:''}`:d.l||r.leave===r.plan&&r.leave?`${KIND[r.type]}: ${dur(r.leave)}. Ingen minustid.`:d.s!=null&&d.e!=null?'Passet är '+dur(Math.max(0,r.e-r.s-d.b))+' efter rast'+(cross(d)?' och slutar dagen efter.':'.'):'Du kan spara med bara starttid.')}
+ $('#aft').innerHTML=(r.ahead?plusAsk('ce',earlyTitle(d,r),false):'')+(r.done&&r.after?plusAsk('c',afterTitle(d,r),false):'');
+ p.textContent=err||(r.done?`Räknad tid: ${dur(r.tot)}.${r.plus?` Plustid: ${dur(r.plus)}.`:''}${r.minus?` Minustid: ${dur(r.minus)}.`:''}${d.l?` ${LEAVE[d.l]}: ${dur(r.leave)}.`:''}`:d.l||r.leave===r.plan&&r.leave?`${KIND[r.type]}: ${dur(r.leave)}. Ingen minustid.`:d.s!=null&&d.e!=null?'Passet är '+dur(Math.max(0,r.e-r.s-d.b))+' efter rast'+(cross(d)?' och slutar dagen efter.':'.'):'Du kan spara med bara starttid.')}
 // Veckoplaneraren. form.rows håller utkast per vecka tills man sparar, form.orig det som gällde när veckan öppnades.
 // Dagar utan pass visas som lediga om veckan är planerad. hard = markerad som ledig nu, så att snabbvalen inte fyller den.
 const weekRows=w=>{const ds=[...Array(7)].map((_,i)=>day(add(w,i))),any=ds.some(d=>d.s!=null);return ds.map(d=>({s:hm(d.s),e:hm(d.e),b:d.s==null?'':String(d.b??db.rast),off:any&&d.s==null,hard:false}))};
@@ -215,12 +224,12 @@ function bulk(pick,none){let n=0,held=0;form.sure=false;form.rows[form.w].forEac
 function saveWeeks(){const err=paintWeek();if(err)return;const list=dirtyWeeks().flatMap(w=>changedDays(w).map(i=>[add(w,i),readShift(form.rows[w][i],db.rast)])),n=dirtyWeeks().length;
  if(tab==='vecka')wk=form.w;close();if(!list.length){render();return toast('Inget var ändrat.')}
  change(n>1?n+' veckor är sparade.':'Veckan är sparad.',()=>list.forEach(([q,v])=>put(q,applyShift(day(q),v))))}
-function ask(q){const d=day(q),r=calc(d),st=d.r?.length;form={t:'end',q,c:d.c};show(`<form><div><h2 id="dt">${hm(d.i)}–${hm(d.o)}</h2><p class="soft" style="margin-top:4px">${long(q)}</p></div>
+function ask(q){const d=day(q),r=calc(d),st=d.r?.length;form={t:'end',q,c:d.c,ce:d.ce};show(`<form><div><h2 id="dt">${hm(d.i)}–${hm(d.o)}</h2><p class="soft" style="margin-top:4px">${long(q)}</p></div>
  ${st?`<p>Rast ${d.r.map(x=>hm(x[0])+'–'+hm(x[1])).join(', ')}</p>`:`<div style="display:grid;gap:12px"><h2>Hur lång rast hade du?</h2><div class="chips" id="bc">${[0,30,45,60].map(m=>`<button type="button" data-a="bm" data-v="${m}">${m?m+' min':'Ingen'}</button>`).join('')}</div>
  <div class="f">${fld('bm','Minuter',d.b??db.rast)}${fld('ra0','Eller från','','1200')}${fld('rb0','Till','','1230')}</div></div>`}
- ${r.after?`<div style="display:grid;gap:12px"><h2>${dur(r.after)} efter sluttid ${hm(d.e)}</h2><div class="act"><button type="button" data-a="c" data-v="plus">Plustid</button><button type="button" data-a="c" data-v="nej">Räknas inte</button></div></div>`:''}
+ ${r.ahead?plusAsk('ce',earlyTitle(d,r)):''}${r.after?plusAsk('c',afterTitle(d,r)):''}
  <p id="pre" aria-live="polite"></p><div class="act"><button type="button" data-a="close">Fyll i senare</button><button class="main">Spara</button></div></form>`);pre()}
-function readEnd(){const d={...day(form.q),c:form.c};let err='';delete d.bq;if($('#bm')){const a=parse($('#ra0').value),b=parse($('#rb0').value),m=$('#bm').value.trim();
+function readEnd(){const d={...day(form.q),c:form.c,ce:form.ce};let err='';delete d.bq;if($('#bm')){const a=parse($('#ra0').value),b=parse($('#rb0').value),m=$('#bm').value.trim();
   if(Number.isNaN(a)||Number.isNaN(b))err='Skriv tiden som 1200 eller 12:00.';else if((a==null)!==(b==null))err='Fyll i både från och till.';else if(!/^\d*$/.test(m))err='Rasten anges i minuter.';
   else if(a!=null){d.r=[[a,b]];const r=calc(d);if(r.rs[0][1]>r.o)err='Rasten ligger utanför den stämplade tiden.'}else{d.b=+m||0;const r=calc(d);if(d.b>r.o-r.i)err='Rasten är längre än passet.'}}
  return{d,err}}
@@ -241,12 +250,12 @@ const A={
   if(n<l&&!cross(d))return toast('Klockan är före senaste stämplingen '+hm(l)+'.');
   if(on)rs.at(-1)[1]=n;else rs.push([n,null]);d.r=rs;change((on?'Rasten är slut ':'Rast från ')+hm(n)+'.',()=>put(q,d))},
  stamp(){const q=cur(),d={...day(q)},n=now();
-  if(!open(d))return change('Instämplad '+hm(n)+(d.s!=null&&calc({...d,i:n}).i<d.s?'. Räknas från '+hm(d.s)+'.':'.'),()=>put(q,{...d,i:n}));
+  if(!open(d)){change('Instämplad '+hm(n)+(d.s!=null&&calc({...d,i:n}).i<d.s?'. Räknas från '+hm(d.s)+'.':'.'),()=>put(q,{...d,i:n,ce:undefined}));if(C(q).askEarly)askIn(q);return}
   const l=Math.max(d.i,...(d.r||[]).flat());if(n<l&&!cross(d))return toast('Klockan är före senaste stämplingen '+hm(l)+'.');
   if(onBreak(d))d.r=d.r.map(x=>[x[0],x[1]??n]);
-  change('Utstämplad '+hm(n)+'.',()=>put(q,{...d,o:n,c:undefined,bq:!d.r?.length||undefined}));if(day(q).bq||calc(day(q)).after)ask(q)},
+  change('Utstämplad '+hm(n)+'.',()=>put(q,{...d,o:n,c:undefined,bq:!d.r?.length||undefined}));if(day(q).bq||calc(day(q)).after||C(q).askEarly)ask(q)},
  bm(v){$('#bm').value=v;$('#ra0').value=$('#rb0').value='';pre()},
- c(v){form.c=v;pre()},
+ c(v){form.c=v;pre()},ce(v){form.ce=v;pre()},askin:askIn,
  tpl(v){const t=db.tpl[v];if(form.t==='day'){$('#s').value=hm(t[0]);$('#e').value=hm(t[1]);$('#b').value=t[2];pre()}
   else bulk((x,i)=>i<5&&!x.hard&&!x.s.trim()&&!x.e.trim()&&{s:hm(t[0]),e:hm(t[1]),b:String(t[2]),off:false},'Det finns inga tomma dagar mån–fre.')},
  pw(v){if(paintWeek())return;form.sure=false;form.w=add(form.w,+v);drawWeek();$(`[data-a=pw][data-v="${v}"]`).focus()},
@@ -266,8 +275,9 @@ $('#dlg').addEventListener('cancel',e=>{if(!mayClose())e.preventDefault()});
 $('#dlg').addEventListener('input',e=>{if(form?.t==='week')return typeWeek(e.target);if(form?.t==='end'){if(e.target.id==='bm')$('#ra0').value=$('#rb0').value='';else $('#bm').value=''}pre()});
 $('#dlg').addEventListener('close',()=>form=null);
 $('#dlg').addEventListener('focusout',e=>{if(!form||!e.target.matches('input')||e.target.type==='checkbox')return;const m=e.target.id[0]==='b'?null:parse(e.target.value);if(m!=null&&!Number.isNaN(m))e.target.value=hm(m);if(form.t==='week'){form.rows[form.w][+e.target.id.slice(1)][e.target.id[0]]=e.target.value;if(!form.sure&&!e.relatedTarget?.closest('.wk'))paintWeek()}});
-$('#dlg').addEventListener('submit',e=>{e.preventDefault();if(form.t==='end'){const{d,err}=readEnd(),q=form.q;if(err)return pre();if(calc(d).after&&!d.c){$('#pre').className='hotx';$('#pre').textContent='Välj om tiden efter schemat är plustid.';return}close();return change('Sparat.',()=>put(q,d))}
- if(form.t==='day'){const{d,err}=read(),q=form.q;if(err)return pre();const r=calc(d);if(!r.after)delete d.c;close();change('Sparat.',()=>put(q,d))}
+$('#dlg').addEventListener('submit',e=>{e.preventDefault();if(form.t==='end'){const{d,err}=readEnd(),q=form.q;if(err)return pre();const r=calc(d),miss=r.askEarly?'före':r.after&&!d.c?'efter':'';if(miss){$('#pre').className='hotx';$('#pre').textContent=`Välj om tiden ${miss} schemat är plustid.`;return}close();return change('Sparat.',()=>put(q,d))}
+ if(form.t==='day'){const{d,err}=read(),q=form.q;if(err)return pre();const r=calc(d);if(!r.after)delete d.c;if(!r.ahead)delete d.ce;close();change('Sparat.',()=>put(q,d))}
+ else if(form.t==='in'){const q=form.q,ce=form.ce;if(!ce){$('#pre').className='hotx';$('#pre').textContent='Välj om tiden före schemat är plustid.';return}close();change('Sparat.',()=>put(q,{...day(q),ce}))}
  else if(form.t==='leave'){const{l,qs,err}=readLeave();if(err)return pre();close();if(!qs.length)return toast('Det fanns ingen ledighet att ta bort.');change(l?`${LEAVE[l]} är inlagd.`:'Ledigheten är borttagen.',()=>qs.forEach(q=>put(q,applyLeave(day(q),l))))}
  else if(form.t==='week')saveWeeks()});
 $('#app').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login')doLogin()});
