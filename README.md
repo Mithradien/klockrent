@@ -2,52 +2,80 @@
 
 # Klockrent
 
-**Stämpla in, stämpla ut.** En liten app för den som vill hålla koll på sin egen arbetstid i mobilen. Den körs i Docker hos dig, för en person per installation. [In English](#in-english)
+**English** · [Svenska](README.sv.md)
 
-## Vad den gör
+**Clock in, clock out.** A small self-hosted time clock for keeping track of your own working hours on your phone. It runs in Docker on your own server, for one person per installation.
 
-- Lägg in dagens och morgondagens arbetstider, eller planera vecka för vecka: kopiera föregående vecka, fyll mån–fre på en gång och markera lediga dagar.
-- Stämpla in och ut. Stämplar du in före starttiden väljer du själv om den tiden är plustid eller inte räknas.
-- Efter sluttiden väljer du själv om tiden är plustid eller inte räknas.
-- Skriv in rasten när du stämplar ut, eller stämpla den under dagen.
-- Lägg in ledighet för en dag eller en period: betald ledighet, semester, sjuk/VAB eller obetald ledighet.
-- Svenska helgdagar markeras automatiskt och ger ingen minustid. Du väljer om julafton, nyårsafton och midsommarafton är vanliga dagar, halvdagar eller lediga.
-- Se schemalagd tid, godkänd arbetstid, ledighet, saldo och kvarvarande övertid per vecka och månad, bredvid det schema som gällde varje dag. Ladda ner månaden till Excel.
-- På datorn finns en översikt med grafer per vecka, månad och år. Den uppdateras direkt när du stämplar i telefonen.
-- Enkel vy för den som ser dåligt: svartvitt med stor text och stora knappar, där du kan tala in dagens arbetstid.
-- Utan täckning sparas dina tider i telefonen och skickas när servern går att nå igen.
+> **The interface is in Swedish only.** This page is in English, but every button, label and export column in the app is Swedish. Public holidays follow the Swedish calendar.
 
-## Enkel vy
+## Features
 
-Tryck på "Enkel vy / Högkontrast" på Idag, i översikten eller på inloggningssidan, eller lägg till `#enkel` efter adressen. Appen öppnas sedan i samma vy tills du väljer "Tillbaka till vanliga vyn". Du kan byta mellan svart och vit bakgrund.
+**Time clock**
+- Clock in and out with one tap. Stamp your break during the day, or fill it in when you clock out.
+- Time before your shift starts or after it ends counts as extra time only if you say so.
+- Night shifts that end the next day are supported.
+- Offline, your entries are saved on the phone and sent when the server is reachable again.
 
-Tryck på "Tala in tid" och säg till exempel "börjar halv åtta, slutar fyra, rast 30 minuter". Kontrollera tiderna och tryck på Spara. De sparas som dagens inlagda arbetstid, precis som när du skriver in den. Dina stämplingar ändras inte.
+**Schedule**
+- Enter today's and tomorrow's hours, or plan week by week: copy the previous week, fill Monday to Friday in one go and mark days off.
+- Save your usual shifts as quick picks.
+- Add leave for a day or a period: paid leave, vacation, sick leave or care of a sick child (*Sjuk/VAB*), or unpaid leave.
+- Swedish public holidays are marked automatically and never give a time deficit. You decide whether Christmas Eve, New Year's Eve and Midsummer Eve are normal days, half days or days off.
 
-Röstinmatningen kräver https och en webbläsare med stöd för den, till exempel Chrome eller Safari. Klockrent tolkar texten i webbläsaren, men webbläsaren kan skicka ljudet till sin egen taltjänst för att göra om det till text. Utan röststöd skriver du tiden i stora fält.
+**Overview and reports**
+- Scheduled hours, approved working hours, leave, balance and remaining overtime per week and month, next to the schedule that applied each day.
+- On wide screens, a dashboard with charts per week, month and year that updates as soon as you clock in on your phone.
+- Export a month as a CSV file that opens in Excel, or copy it and paste it into a spreadsheet.
 
-## Installera
+**Appearance and accessibility**
+- Light and dark mode follow your device.
+- A black-and-white view with large text and buttons (*Enkel vy*), where you can speak today's hours in Swedish.
 
-Klistra in [docker-compose.yml](docker-compose.yml) som en stack, till exempel i Portainer, och sätt miljövariabeln `KLOCKRENT_PASSWORD`. Eller i en terminal, i samma mapp som filen:
+**Users and roles**
+- There are no user accounts or roles. One password protects one person's time sheet. Run one installation per person, each with its own data volume.
+
+## Install
+
+You need Docker with Compose. Images are built for `linux/amd64` and `linux/arm64`.
+
+Paste [docker-compose.yml](docker-compose.yml) as a stack, for example in Portainer, and set the environment variable `KLOCKRENT_PASSWORD`. Or in a terminal, in the same folder as the file:
 
 ```sh
-echo "KLOCKRENT_PASSWORD='ditt-eget-lösenord'" > .env
+echo "KLOCKRENT_PASSWORD='your-own-password'" > .env
 docker compose up -d
 ```
 
-Öppna sedan `http://din-server:8080` i telefonen och logga in. Välj "Lägg till på hemskärmen" i webbläsaren så öppnas Klockrent som en app.
+Then open `http://your-server:8080` on your phone and log in. Choose "Add to Home Screen" in the browser and Klockrent opens like an app.
 
-| Variabel | Betydelse | Förval |
+To build the image from source instead, clone the repository, create the `.env` file and run:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+To update an installation that uses the published image:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+## Environment variables
+
+| Variable | Meaning | Default |
 | --- | --- | --- |
-| `KLOCKRENT_PASSWORD` | Lösenordet till appen, minst 8 tecken. Byter du det loggas alla telefoner ut. | krävs |
-| `KLOCKRENT_RAST` | Rast i minuter som föreslås för en ny dag. | `60` |
+| `KLOCKRENT_PASSWORD` | Password for the app, at least 8 characters. Changing it logs out every device. | required |
+| `KLOCKRENT_RAST` | Break in minutes suggested for a new day. | `60` |
+| `PORT` | Port the server listens on. | `8080` |
+| `DATA_DIR` | Folder for the SQLite database. | `./data` (`/data` in Docker) |
 
-Vill du bygga själv: `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`
+[docker-compose.yml](docker-compose.yml) passes on the first two. In Docker, change the published port in the `ports` line and leave `PORT` alone.
 
-### Använda den utanför hemmet
+## Use it away from home
 
-Lägg den bakom en omvänd proxy med https, till exempel Caddy, Traefik eller Nginx Proxy Manager, eller använd VPN. Över vanlig http skickas lösenordet i klartext, och stödet för att starta appen utan täckning fungerar inte. Proxyn ska skicka `X-Forwarded-Proto` och Klockrent behöver en egen adress, som `klockrent.example.com`, inte en undermapp.
+Put it behind an HTTPS reverse proxy, such as Caddy, Traefik or Nginx Proxy Manager, or use a VPN. Over plain HTTP the password is sent unencrypted, and voice input, copying the report and starting the app offline do not work.
 
-Exempel för nginx:
+The proxy must send `X-Forwarded-Proto`, and Klockrent needs its own host name, such as `klockrent.example.com`, not a subfolder. Example for nginx:
 
 ```nginx
 location / {
@@ -57,44 +85,64 @@ location / {
 }
 ```
 
-### Säkerhetskopiera
+After 10 failed logins from the same address, login is blocked for 15 minutes. Behind a reverse proxy, all visitors share the proxy's address, and therefore that limit.
 
-Allt ligger i volymen `klockrent-data`. Stoppa containern innan du kopierar den:
+## Back up
+
+Everything is in the `klockrent-data` volume. Stop the container before you copy it:
 
 ```sh
 docker compose stop
-docker compose cp klockrent:/data ./klockrent-kopia
+docker compose cp klockrent:/data ./klockrent-backup
 docker compose start
 ```
 
-## Så räknas tiden
+## Simple view (*Enkel vy*)
 
-| Läge | Vad som händer |
+Press "Enkel vy / Högkontrast" on the *Idag* (Today) screen, the overview or the login page, or add `#enkel` to the address. The app then opens in that view until you choose "Tillbaka till vanliga vyn" (back to the normal view). You can switch between a black and a white background.
+
+Press "Tala in tid" (speak your hours) and say, in Swedish, for example "börjar halv åtta, slutar fyra, rast 30 minuter" (start 7:30, finish 16:00, 30 minute break). Check the times and press *Spara* (save). This sets today's scheduled hours; your clock-ins are not changed.
+
+Voice input needs HTTPS and a browser that supports it, such as Chrome or Safari. Klockrent interprets the text in the browser, but the browser may send the audio to its own speech service to turn it into text. Without voice support you type the times into large fields.
+
+## How time is counted
+
+| Situation | What happens |
 | --- | --- |
-| Du stämplar in före starttid | Du väljer plustid eller "räknas inte". Utan val räknas tiden från starttiden |
-| Du kommer sent | Tiden räknas från stämplingen, utan avrundning |
-| Du stämplar ut efter sluttid | Du väljer plustid eller "räknas inte" |
-| Du kommer sent eller går tidigare | Mellanskillnaden blir minustid och kvittas mot plustiden i saldot |
-| Dagen har ledighet | Ledigheten fyller ut det som saknas mot schemat, hela eller delar av dagen. Den ger aldrig minustid |
-| Dagen är en röd dag | Schemat räknas som uppfyllt, så dagen ger ingen minustid och all stämplad tid inom schemat blir plustid. Tid efter sluttiden väljer du som vanligt. Du kan ändra en enskild dag till vanlig arbetsdag eller halvdag |
-| Dagen är en halvdag | Halva schemat räknas som ledigt. Arbete utöver den andra halvan blir plustid |
-| Saldo | Plustid minus minustid. Det som är kvar över noll är kvarvarande övertid |
-| Schemalagd dag utan stämpling | Visas som "inte stämplat än" och påverkar inte saldot |
-| Rasten är inte ifylld | Dagens inlagda rast dras av och dagen markeras |
-| Sluttiden är före starttiden | Passet slutar dagen efter |
+| You clock in before your shift | You choose extra time or "not counted". Until you choose, time counts from the shift start |
+| You arrive late or leave early | The difference is a time deficit, offset against extra time in the balance. No rounding |
+| You clock out after your shift | You choose extra time or "not counted" |
+| The day has leave | Leave fills whatever is missing from the schedule, for all or part of the day. It never gives a deficit |
+| The day is a public holiday | The schedule counts as fulfilled, so there is no deficit and clocked time within the schedule is extra time. You can change a single day to a normal working day or a half day |
+| The day is a half holiday | Half the schedule counts as time off. Work beyond the other half is extra time |
+| Balance | Extra time minus deficit. Anything above zero is remaining overtime |
+| Scheduled day with no clock-in | Shown as not clocked yet and does not affect the balance |
+| The break is not filled in | The day's planned break is deducted and the day is flagged |
+| The end time is earlier than the start time | The shift ends the next day |
 
-## Utveckla
+Times are taken from the clock of the device you use.
 
-Kräver Node 24.2 eller senare och inga paket. `KLOCKRENT_PASSWORD=utveckling npm start` startar appen och `npm test` kör testerna. Tidsräkningen och helgdagarna finns i [public/calc.js](public/calc.js) och tolkningen av talade tider i [public/tal.js](public/tal.js).
+## Tech stack
 
-En push kör bara testerna. Docker-imagen byggs när du skapar en versionstagg, till exempel `git tag v1.2.0 && git push origin v1.2.0`, eller startar "Testa och bygg" manuellt under Actions.
+- Node.js server using only built-in modules, with no npm dependencies
+- SQLite through `node:sqlite`
+- Plain HTML, CSS and JavaScript, with no framework and no build step
+- Installable web app with a service worker; live updates through server-sent events
+- Docker image based on `node:26-alpine`, running as a non-root user, with a health check on `/healthz`
 
-## In English
+## Development
 
-Klockrent is a small self-hosted time clock for one person, made for phones. The interface is in Swedish. Plan your shifts, clock in and out, add your break afterwards, and choose whether time after your shift counts as overtime. On a computer you also get a live dashboard with charts. A high-contrast view with large text and Swedish voice input is available at `#enkel`.
+Requires Node 24.2 or later and no packages.
 
-Paste [docker-compose.yml](docker-compose.yml) as a stack, set `KLOCKRENT_PASSWORD` (at least 8 characters), and open port 8080. `KLOCKRENT_RAST` is the default break in minutes. Data is kept in the `klockrent-data` volume. Put it behind an HTTPS reverse proxy if you use it outside your home network.
+```sh
+KLOCKRENT_PASSWORD=development npm start
+npm test
+```
 
-## Licens
+Time calculation and holidays are in [public/calc.js](public/calc.js), and the parsing of spoken times in [public/tal.js](public/tal.js).
 
-[MIT](LICENSE). Typsnitten Inter och Space Grotesk har [egna licenser](public/fonts).
+GitHub Actions runs the tests on pull requests and on pushes to `main`. The Docker image is published when you push a version tag, such as `v1.2.0`, or start the workflow manually from `main`.
+
+## License
+
+[MIT](LICENSE). The Inter and Space Grotesk fonts have [their own licenses](public/fonts).
